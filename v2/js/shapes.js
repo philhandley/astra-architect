@@ -246,9 +246,12 @@ const BUILD = {
     const flat = [], walls = [], box = (sx, sy, sz, x, y, z, list = flat) => list.push(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z));
     const solid = (pts, len, z, list = flat) => { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); list.push(new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }).translate(0, 0, z - len / 2)); };
     // The way out at the top, in this piece's own frame (before any turn): along its length (ex) or to a side (ez).
-    const ang = o?.box ? turnAngle(o.box) : 0, exits = (o?.box?.exits || []).map(([dx, dz]) => { const x = dx * Math.cos(ang) + dz * Math.sin(ang), z = -dx * Math.sin(ang) + dz * Math.cos(ang); return d > w ? [Math.round(-z), Math.round(x)] : [Math.round(x), Math.round(z)]; });
-    const ex = exits.find(e => e[0])?.[0] || 0, ez = exits.find(e => e[1])?.[1] || 0;
-    const lastDir = (n - 1) % 2 ? -1 : 1, start = ex ? ex * lastDir : 1;
+    // (Each way out is [along, across, storeys up]; start: which end the first flight climbs towards. See model.stairPlan.)
+    const ang = o?.box ? turnAngle(o.box) : 0, start = o?.box?.exits?.[0]?.[3] || 1;
+    const exits = (o?.box?.exits || []).map(([dx, dz, kk = n]) => { const x = dx * Math.cos(ang) + dz * Math.sin(ang), z = -dx * Math.sin(ang) + dz * Math.cos(ang); return d > w ? [Math.round(-z), Math.round(x), kk] : [Math.round(x), Math.round(z), kk]; });
+    const outEnd = (kk, dir) => exits.some(e => e[2] === kk && e[0] === dir), outSide = (kk, s) => exits.some(e => e[2] === kk && e[1] === s);
+    // The walls as lines on the ground with their heights, for walking: [x0, z0, x1, z1, bottom and top at each end].
+    const ww = [];
     for (let k = 0; k < n; k++) {
       const y0 = k * LEVEL, dir = start * (k % 2 ? -1 : 1), side = k % 2 ? 1 : -1, zc = side * (spine / 2 + lw / 2), X = x => x * dir;
       const pts = [[X(-run / 2), y0]];
@@ -258,37 +261,49 @@ const BUILD = {
       // The solid wall on the outside of the flight.
       const lo0 = k === 0 ? 0 : y0 - thick, lo1 = k === 0 ? 0 : y0 + LEVEL - thick;
       solid([[X(-run / 2), lo0], [X(run / 2), lo1], [X(run / 2), y0 + LEVEL + rail], [X(-run / 2), y0 + rail]], wall, side * (W / 2 - wall / 2), walls);
+      ww.push([X(-run / 2), side * (W / 2 - wall / 2), X(run / 2), side * (W / 2 - wall / 2), lo0, y0 + rail, lo1, y0 + LEVEL + rail]);
+      if (k === 0) ww.push([X(run / 2), zc - lw / 2, X(run / 2), zc + lw / 2, 0, LEVEL - thick, 0, LEVEL - thick]);      // (the solid end of the bottom flight, under its landing)
       // The landing at the top, across both sides, with a low wall round it and two posts under its corners.
-      const lx = dir * (run / 2 + land / 2), top = y0 + LEVEL, last = k === n - 1;
+      // Where it meets a room, a flat roof or a bridge at this height, that side is open and a threshold crosses the gap.
+      const lx = dir * (run / 2 + land / 2), top = y0 + LEVEL, kk = k + 1, lo = top - thick, hi = top + rail;
       box(land, thick, W, lx, top - thick / 2, 0);
-      if (!(last && ex === dir)) box(wall, rail + thick, W, dir * (L / 2 - wall / 2), top - thick + (rail + thick) / 2, 0, walls);
-      for (const s of [-1, 1]) if (!(last && ez === s)) box(land, rail + thick, wall, lx, top - thick + (rail + thick) / 2, s * (W / 2 - wall / 2), walls);
+      if (!outEnd(kk, dir)) { box(wall, rail + thick, W, dir * (L / 2 - wall / 2), top - thick + (rail + thick) / 2, 0, walls); ww.push([dir * (L / 2 - wall / 2), -W / 2, dir * (L / 2 - wall / 2), W / 2, lo, hi, lo, hi]); }
+      else box(2 * GAP + 0.03, thick, Math.min(W, 0.34), dir * (L / 2 + GAP), top - thick / 2, 0);
+      for (const s of [-1, 1]) {
+        if (!outSide(kk, s)) { box(land, rail + thick, wall, lx, top - thick + (rail + thick) / 2, s * (W / 2 - wall / 2), walls); ww.push([lx - land / 2, s * (W / 2 - wall / 2), lx + land / 2, s * (W / 2 - wall / 2), lo, hi, lo, hi]); }
+        else box(land, thick, 2 * GAP + 0.03, lx, top - thick / 2, s * (W / 2 + GAP));
+      }
       for (const s of [-1, 1]) flat.push(new THREE.CylinderGeometry(0.018, 0.018, top - thick, 10).translate(dir * (L / 2 - 0.04), (top - thick) / 2, s * (W / 2 - 0.04)));
-      // The threshold across the gap to the room's door.
-      if (last && ex === dir) box(2 * GAP + 0.03, thick, Math.min(W, 0.34), dir * (L / 2 + GAP), top - thick / 2, 0);
-      if (last && ez) box(land, thick, 2 * GAP + 0.03, lx, top - thick / 2, ez * (W / 2 + GAP));
     }
     // The wall down the middle, from the ground to a rail above the top flight.
     box(run, H + rail, spine, 0, (H + rail) / 2, 0, walls);
+    ww.push([-run / 2, 0, run / 2, 0, 0, H + rail, 0, H + rail]);
     const clean = list => mergeGeometries(list.map(p => (p.index ? p.toNonIndexed() : p)).map(p => { if (p.attributes.uv) p.deleteAttribute('uv'); return p; }));
     const geo = clean(flat), wgeo = clean(walls);
-    if (d > w) { geo.rotateY(Math.PI / 2); wgeo.rotateY(Math.PI / 2); }
+    if (d > w) { geo.rotateY(Math.PI / 2); wgeo.rotateY(Math.PI / 2); for (const s of ww) { [s[0], s[1]] = [s[1], -s[0]]; [s[2], s[3]] = [s[3], -s[2]]; } }
     const g = new THREE.Group(), steps3 = mesh(geo, mat(c)); steps3.userData.noInk = true;      // (only the walls carry outlines)
+    steps3.userData.walkWalls = ww;
     g.add(steps3, mesh(wgeo, mat(c))); return g;
   },
-  spiral(w, d, H, c) {
-    // A spiral staircase: steps winding round a pole, with a handrail.
-    const g = new THREE.Group(), n = Math.max(1, Math.round(H / LEVEL)), per = 12, R = Math.min(w, d) / 2 - GAP - 0.04;
-    g.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, H + 0.12, 10).translate(0, (H + 0.12) / 2, 0), mat(WHITE)));
+  spiral(w, d, H, c, o) {
+    // A spiral staircase: steps winding round a pole, with a handrail. It is turned so that its top step arrives
+    // facing the way off (a room, a roof or a bridge beside it), and a little landing crosses the gap to it.
+    const g = new THREE.Group(), n = Math.max(1, Math.round(H / LEVEL)), per = 12, R = Math.min(w, d) / 2 - GAP - 0.04, N = n * per, da = (Math.PI * 2 / per) * 0.9;
+    const ang = o?.box ? turnAngle(o.box) : 0, out = o?.box?.exits?.[0];
+    const face = out ? Math.atan2(-out[0] * Math.sin(ang) + out[1] * Math.cos(ang), out[0] * Math.cos(ang) + out[1] * Math.sin(ang)) : null, a0 = out ? face - N * da : 0;
+    const pole = mesh(new THREE.CylinderGeometry(0.045, 0.045, H + 0.12, 10).translate(0, (H + 0.12) / 2, 0), mat(WHITE));
+    pole.userData.solid = [[0, 0, 0.05]];
+    g.add(pole);
     const parts = [];
-    for (let i = 0; i < n * per; i++) {
-      const a = i * (Math.PI * 2 / per) * 0.9, y = (i + 1) * (LEVEL / per);
+    for (let i = 0; i < N; i++) {
+      const a = a0 + i * da, y = (i + 1) * (LEVEL / per);
       const st = new THREE.BoxGeometry(R - 0.04, 0.03, 0.15).translate((R - 0.04) / 2 + 0.04, y - 0.015, 0).rotateY(-a);
       parts.push(st);
     }
+    if (out) { const reach = Math.min(w, d) / 2 + GAP + 0.03; parts.push(new THREE.BoxGeometry(reach - 0.04, 0.03, 0.24).translate((reach + 0.04) / 2, H - 0.015, 0).rotateY(-face)); }
     g.add(mesh(mergeGeometries(parts.map(p => { p.deleteAttribute('uv'); return p; })), mat(c)));
     const pts = [];
-    for (let i = 0; i <= n * per; i++) { const a = i * (Math.PI * 2 / per) * 0.9; pts.push(new THREE.Vector3(Math.cos(a) * R, i * (LEVEL / per) + 0.14, Math.sin(a) * R)); }
+    for (let i = 0; i <= N - (out ? 1 : 0); i++) { const a = a0 + i * da; pts.push(new THREE.Vector3(Math.cos(a) * R, i * (LEVEL / per) + 0.14, Math.sin(a) * R)); }
     g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 40, 0.014, 6, false), mat(shade(c, 0.7))));
     return g;
   },
@@ -300,6 +315,7 @@ const BUILD = {
       band.position.set(x0, hh * (i + 0.5), 0); g.add(band);
     }
     const cabin = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 20), mat(WHITE)); cabin.position.set(x0, top + 0.09, 0); g.add(cabin);
+    const core = new THREE.Object3D(); core.userData.solid = [[x0, 0, 0.25]]; g.add(core);      // (walking: you can't walk into the tower)
     const roof = mesh(new THREE.ConeGeometry(0.34, 0.34, 20), mat('#e2457d')); roof.position.set(x0, top + 0.35, 0); g.add(roof);
     const flag = mesh(new THREE.BoxGeometry(0.12, 0.07, 0.01), mat('#f7c22e')); flag.position.set(x0 + 0.07, top + 0.62, 0); g.add(flag);
     const pole = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 5), mat(WHITE)); pole.position.set(x0, top + 0.58, 0); g.add(pole);
@@ -731,7 +747,8 @@ Object.assign(BUILD, {
     const L = Math.max(w, d) - 2 * GAP, W = Math.min(w, d) - 0.24, g = new THREE.Group(), inner = new THREE.Group(), land = 0.3;
     const run = L - land, ang = Math.atan2(H, run), len = Math.hypot(run, H);
     const deck = mesh(new THREE.BoxGeometry(len, 0.05, W), mat(c)); deck.rotation.z = ang; deck.position.set(-L / 2 + run / 2, H / 2 - 0.01, 0); inner.add(deck);
-    inner.add(mesh(new THREE.BoxGeometry(land, 0.05, W).translate(L / 2 - land / 2, H - 0.025, 0), mat(c)));
+    const top = mesh(new THREE.BoxGeometry(land, 0.05, W).translate(L / 2 - land / 2, H - 0.025, 0), mat(c)); inner.add(top);
+    top.userData.walkWalls = [-1, 1].flatMap(s => [[-L / 2, s * W / 2, -L / 2 + run, s * W / 2, -0.06, 0.12, H - 0.06, H + 0.12], [-L / 2 + run, s * W / 2, L / 2, s * W / 2, H - 0.06, H + 0.12, H - 0.06, H + 0.12]]);
     if (H > 0.3) for (const fx of [-L / 2 + run * 0.5, L / 2 - land / 2]) inner.add(mesh(new THREE.BoxGeometry(0.05, fx > 0 ? H : H / 2, 0.05).translate(fx, (fx > 0 ? H : H / 2) / 2, 0), mat(WHITE)));
     for (const s of [-1, 1]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.01), glass()); rail.rotation.z = ang; rail.position.set(-L / 2 + run / 2, H / 2 + 0.06, s * (W / 2 - 0.005)); rail.raycast = () => {}; inner.add(rail);

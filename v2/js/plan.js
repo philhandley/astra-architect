@@ -242,7 +242,7 @@ export function openings(b, k, runs = wallRuns(b, k)) {
   // Doors where a bridge, walkway, stairs or ramp arrives at this storey: on the nearest outside wall, facing it.
   for (const L of b.links || []) {
     if (L.k !== k) continue;
-    const lx = L.x + 0.5 - (b.x + b.w / 2), lz = L.z + 0.5 - (b.z + b.d / 2);
+    const lx = (L.at ? L.at[0] : L.x + 0.5) - (b.x + b.w / 2), lz = (L.at ? L.at[1] : L.z + 0.5) - (b.z + b.d / 2);
     let best = null;
     runs.forEach((r, ri) => {
       if (!r.outer) return;

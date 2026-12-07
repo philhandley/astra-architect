@@ -2,6 +2,7 @@
 // box = { id, type, shape, colour, x, z, w, d, level, h }  (x, z = the corner square; w, d in squares; level, h in storeys)
 import { PROGRAMMES, SHAPES, MAX_LEVELS, MAX_SIZE, colourHex } from './catalogue.js';
 import { GRID, square, MAX_PAD } from './site.js';
+import { GAP, turnAngle } from './plan.js';
 
 const KEY = 'astraarch2';
 // A room as saved or shared is only kept if it is something the app knows how to draw, with whole-number sizes.
@@ -46,17 +47,63 @@ export class Model {
   // [dx, dz] in the world, with the level it arrives at. (The mirror of links(): the piece's side of the join.)
   exits(p) {
     const out = [], long = p.w >= p.d;
-    const hit = (ax, az, level, dx, dz) => { const r = this.at(ax, az, level); if (r && r.id !== p.id && level - r.level >= 0 && level - r.level < r.h && !out.some(e => e[0] === dx && e[1] === dz)) out.push([dx, dz]); };
+    const hit = (ax, az, level, dx, dz) => {
+      const r = this.at(ax, az, level), u = r ? null : this.at(ax, az, level - 1);
+      const on = r ? r.id !== p.id : !!u && u.id !== p.id && u.level + u.h === level && !!SHAPES[u.shape]?.flat;      // (a room, or a flat roof to step out on to)
+      if (on && !out.some(e => e[0] === dx && e[1] === dz)) out.push([dx, dz]);
+    };
     if (['bridge', 'tube', 'canopy'].includes(p.shape)) {
       if (long) for (let z = p.z; z < p.z + p.d; z++) { hit(p.x - 1, z, p.level, -1, 0); hit(p.x + p.w, z, p.level, 1, 0); }
       else for (let x = p.x; x < p.x + p.w; x++) { hit(x, p.z - 1, p.level, 0, -1); hit(x, p.z + p.d, p.level, 0, 1); }
     } else if (p.shape === 'stairs' || p.shape === 'spiral') {
-      for (const [x, z] of this.squares(p)) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) hit(x + dx, z + dz, p.level + p.h, dx, dz);
+      // (Stairs: [dx, dz, storeys up, which way the first flight climbs]; see stairPlan.)
+      for (const e of this.stairPlan(p).exits) out.push([e.dx, e.dz, e.k, e.start]);
     } else if (p.shape === 'ramp') {
       if (long) for (let z = p.z; z < p.z + p.d; z++) hit(p.x + p.w, z, p.level + p.h, 1, 0);
       else for (let x = p.x; x < p.x + p.w; x++) hit(x, p.z + p.d, p.level + p.h, 0, 1);
     }
     return out;
+  }
+  // How a staircase runs, and the ways off it. Its flights go to and fro along one axis: flight k (from 0) climbs
+  // towards one end and stops at a landing there, level with storey k + 1. A landing opens on to whatever is
+  // beside it at that height (a room, a flat roof, a bridge, the running track): straight ahead off its end, or
+  // off either side. Which end the first flight climbs towards (start) is chosen so the highest way straight
+  // ahead works. Returns { start, exits: [{ dx, dz, k, start, x, z, tx, tz }] }: the way out (in the world), how
+  // many storeys up, where the landing is (so a room's door can face it), and the square it leads to.
+  stairPlan(p) {
+    const cx = p.x + p.w / 2, cz = p.z + p.d / 2;
+    const leadsTo = (xi, zi, level) => {
+      const r = this.at(xi, zi, level);
+      if (r) return r.id !== p.id;
+      const u = this.at(xi, zi, level - 1);      // (nothing there: a flat roof to step out on to?)
+      return !!u && u.id !== p.id && u.level + u.h === level && !!SHAPES[u.shape]?.flat;
+    };
+    if (p.shape === 'spiral') {
+      // (A spiral turns so its top step faces the first way off.)
+      for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+        const tx = Math.floor(cx + dx * (p.w / 2 + 0.5)), tz = Math.floor(cz + dz * (p.d / 2 + 0.5));
+        if (leadsTo(tx, tz, p.level + p.h)) return { start: 1, exits: [{ dx, dz, k: p.h, start: 1, x: cx, z: cz, tx, tz }] };
+      }
+      return { start: 1, exits: [] };
+    }
+    const a = turnAngle(p), long = p.w >= p.d, co = Math.cos(a), si = Math.sin(a);
+    const A = long ? [co, si] : [si, -co], B = long ? [-si, co] : [co, si];      // along the flights, and across them
+    const L = Math.max(p.w, p.d) - 2 * GAP, W = Math.min(p.w, p.d) - 2 * GAP, land = Math.min(0.2, L * 0.2), run = L - 2 * land;
+    const plan = start => {
+      const out = [];
+      for (let k = 1; k <= p.h; k++) {
+        const dir = start * ((k - 1) % 2 ? -1 : 1), off = dir * (run / 2 + land / 2), x = cx + A[0] * off, z = cz + A[1] * off;
+        const way = (ux, uz, reach, end) => {
+          const tx = Math.floor(x + ux * reach), tz = Math.floor(z + uz * reach);
+          if (leadsTo(tx, tz, p.level + k)) out.push({ dx: Math.round(ux), dz: Math.round(uz), k, start, x, z, tx, tz, end });
+        };
+        way(A[0] * dir, A[1] * dir, land / 2 + GAP + 0.3, true);
+        for (const s of [-1, 1]) way(B[0] * s, B[1] * s, W / 2 + GAP + 0.3, false);
+      }
+      return out;
+    };
+    const one = plan(1), two = plan(-1), score = q => Math.max(0, ...q.filter(e => e.end).map(e => e.k)) * 100 + q.length;
+    return score(two) > score(one) ? { start: -1, exits: two } : { start: 1, exits: one };
   }
   // Where bridges, tubes, covered walkways, stairs and ramps arrive at this room: [{ x, z, k }], the square the
   // link ends on and which storey of the room it reaches, so the room can have a door facing it.
@@ -70,8 +117,12 @@ export class Model {
         if (long) for (let z = p.z; z < p.z + p.d; z++) { hit(p.x - 1, z, p.level, p.x, z); hit(p.x + p.w, z, p.level, p.x + p.w - 1, z); }
         else for (let x = p.x; x < p.x + p.w; x++) { hit(x, p.z - 1, p.level, x, p.z); hit(x, p.z + p.d, p.level, x, p.z + p.d - 1); }
       } else if (p.shape === 'stairs' || p.shape === 'spiral') {
-        // Any room next to the top of the stairs.
-        for (const [x, z] of this.squares(p)) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) hit(x + dx, z + dz, p.level + p.h, x, z);
+        // A room beside one of the stairs' landings: its door faces that landing (at: where the landing is).
+        for (const e of this.stairPlan(p).exits) {
+          if (this.at(e.tx, e.tz, p.level + e.k)?.id !== b.id) continue;
+          const k = p.level + e.k - b.level;
+          if (k >= 0 && k < b.h) out.push({ x: Math.floor(p.x + p.w / 2), z: Math.floor(p.z + p.d / 2), k, at: [e.x, e.z] });
+        }
       } else if (p.shape === 'ramp') {
         // The landing at the top end of the ramp (the far end along its length).
         if (long) for (let z = p.z; z < p.z + p.d; z++) hit(p.x + p.w, z, p.level + p.h, p.x + p.w - 1, z);
@@ -134,8 +185,21 @@ export class Model {
       }
     }
     // Overhangs are fine (like MVRDV's stacked boxes), but at least a third of it must sit on something.
-    if (b.level > 0 && supported < Math.ceil(sq.length / 3)) return { ok: false, why: supported ? 'wobbly' : 'float' };
+    // A bridge or a tube may hang in the air, as long as one end of it meets something at its own height.
+    if (b.level > 0 && supported < Math.ceil(sq.length / 3) && !(['bridge', 'tube'].includes(b.shape) && this.joined(b, ignore))) return { ok: false, why: supported ? 'wobbly' : 'float' };
     return { ok: true };
+  }
+  // Does an end of this bridge meet a room at its own level, or a flat roof to step out on to?
+  joined(b, ignore = new Set()) {
+    const meets = (x, z) => {
+      const r = this.at(x, z, b.level);
+      if (r) return r.id !== b.id && !ignore.has(r.id);
+      const u = this.at(x, z, b.level - 1);
+      return !!u && u.id !== b.id && !ignore.has(u.id) && u.level + u.h === b.level && !!SHAPES[u.shape]?.flat;
+    };
+    if (b.w >= b.d) { for (let z = b.z; z < b.z + b.d; z++) if (meets(b.x - 1, z) || meets(b.x + b.w, z)) return true; }
+    else for (let x = b.x; x < b.x + b.w; x++) if (meets(x, b.z - 1) || meets(x, b.z + b.d)) return true;
+    return false;
   }
 
   // A new box of a programme, centred on the tapped square.

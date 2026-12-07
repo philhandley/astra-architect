@@ -150,6 +150,13 @@ export class Crowd {
         else { shove(a, -ux * gap / 2, -uz * gap / 2); shove(b, ux * gap / 2, uz * gap / 2); }
       }
     }
+    // Someone walking through the school (walk mode): people in the way step aside.
+    const nr = this.near;
+    if (nr?.push) for (const p of P) {
+      if (p.kind === 'agent' || p.hidden || !moves(p) || Math.abs(p.y - nr.y) > 0.2) continue;
+      const dx = p.x - nr.x, dz = p.z - nr.z, d = Math.hypot(dx, dz);
+      if (d < nr.push && d > 1e-5) { const gap = Math.min(nr.push - d, 0.03); shove(p, dx / d * gap, dz / d * gap); }
+    }
   }
   update(dt) {
     const t = (this.t = (this.t || 0) + dt);

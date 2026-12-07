@@ -114,35 +114,34 @@ export function mountSite(root, world, model, siteView, thumbs, { viewer = false
     g.traverse(o => { o.userData.boxId = b.id; });
     return g;
   }
-  // White V-trusses under a cantilever of two squares or more: a V under each overhanging square, its arms up to
-  // the underside and its foot on whatever is below (a roof, or the ground). Added in the piece's own frame.
+  // White V-trusses under a cantilever of two squares or more: one slim V under each overhanging square, its foot
+  // in the middle of the square (on whatever is below: a roof, or the ground) and its arms up to that square's
+  // own two edges, so a row of them meets tip to tip in one neat line of W's. Every V of a room stands the same
+  // way, across its short side, whichever way the room sticks out. Added in the piece's own frame.
   const TRUSS = new THREE.MeshLambertMaterial({ color: '#fbfaf6' }); TRUSS.userData.shared = true;      // (kept across redraws)
   function addTrusses(g, b) {
     if (!(b.level > 0)) return;
-    const sq = model.squares(b), has = (x, z) => sq.some(([a, c]) => a === x && c === z), held = (x, z) => !!model.at(x, z, b.level - 1);
+    const sq = model.squares(b), held = (x, z) => !!model.at(x, z, b.level - 1);
     const un = sq.filter(([x, z]) => !held(x, z));
     if (un.length < 2 || un.length === sq.length) return;
     const cx = b.x + b.w / 2, cz = b.z + b.d / 2, y0 = yOf(b), parts = [];
+    const acrossZ = b.w >= b.d, half = (acrossZ ? b.d : b.w) / 2 - 0.07, r = 0.024;
     for (const [x, z] of un) {
-      // Which way the cantilever runs: towards the nearest held square of the same room.
-      let bx = Infinity, bz = Infinity;
-      for (const [a, c] of sq) if (held(a, c)) { if (c === z) bx = Math.min(bx, Math.abs(a - x)); if (a === x) bz = Math.min(bz, Math.abs(c - z)); }
-      const alongX = bx <= bz;
       let yb = null; for (let l = b.level - 1; l >= 0 && yb === null; l--) { const c = model.at(x, z, l); if (c) yb = yOf(c) + c.h * LEVEL; }
       if (yb === null) yb = Math.max(0, square(x, z)?.base || 0);
       const lx = x + 0.5 - cx, lz = z + 0.5 - cz, foot = yb - y0, drop = -foot;
       if (drop < 0.15) continue;
-      // One V under each overhanging square: its foot in the middle, its arms up to the two edges of the slab.
       // Each arm is a vertical tube sheared over, so both its ends are level: the top is hidden inside the slab
       // and the bottom inside the foot plate (a tube cut square to its axis shows an ellipse below the slab).
-      const edge = (alongX ? b.d : b.w) / 2 - 0.06, r = 0.045, h = drop - 0.012;
+      // (An arm stops a little inside the room's outside face.)
+      const mid = acrossZ ? lz : lx, h = drop - 0.012;
       for (const s of [-1, 1]) {
-        const ax = alongX ? 0 : s * edge, az = alongX ? s * edge : 0;
-        const strut = new THREE.CylinderGeometry(r, r, h, 12).translate(0, 0.02 + h / 2, 0);
+        const reach = Math.max(-half, Math.min(half, mid + s * 0.5)) - mid, ax = acrossZ ? 0 : reach, az = acrossZ ? reach : 0;
+        const strut = new THREE.CylinderGeometry(r, r, h, 10).translate(0, 0.02 + h / 2, 0);
         strut.applyMatrix4(new THREE.Matrix4().set(1, ax / drop, 0, 0, 0, 1, 0, 0, 0, az / drop, 1, 0, 0, 0, 0, 1)).translate(lx, foot, lz);
         parts.push(strut);
       }
-      parts.push(new THREE.CylinderGeometry(0.09, 0.1, 0.04, 14).translate(lx, foot + 0.02, lz));
+      parts.push(new THREE.CylinderGeometry(0.052, 0.062, 0.026, 14).translate(lx, foot + 0.013, lz));
     }
     if (!parts.length) return;
     const m = new THREE.Mesh(mergeGeometries(parts.map(p => { p.deleteAttribute('uv'); return p; })), TRUSS);
@@ -186,7 +185,13 @@ export function mountSite(root, world, model, siteView, thumbs, { viewer = false
   function sigOf(b) {
     const { id, ...own } = b, parts = [JSON.stringify(own), yOf(b).toFixed(4), model.open(b) ? 1 : 0, JSON.stringify(model.links(b)), JSON.stringify(model.exits(b))];
     if (b.level > 0) for (const [x, z] of model.squares(b)) { let yb = 'g'; for (let l = b.level - 1; l >= 0; l--) { const c = model.at(x, z, l); if (c) { yb = (yOf(c) + c.h * LEVEL).toFixed(3); break; } } parts.push(yb); }
-    if (S.inside) parts.push('in', S.floor, S.walkMode ? 1 : 0, S.day ? 1 : 0, S.cutH ?? '');
+    // (Inside, only a room on the floor being shown is cut open, and in the cutaway rooms above are hidden or
+    // ghosts. Everything else looks just as it does outside, so going in, out, up or down keeps it.)
+    if (S.inside) {
+      const L = S.floor;
+      if (b.level <= L && L < b.level + b.h && CUTTABLE.has(b.shape)) parts.push('cut', SINGLE_SPACE.has(b.type) ? 0 : L - b.level, S.walkMode ? 'walk' : '', S.cutH ?? '');
+      else if (b.level > L && !S.walkMode) parts.push(S.day ? 'ghost' : 'gone');
+    }
     return parts.join('|');
   }
   // A kept piece goes back where it belongs (a drag may have moved it and tinted it red).
@@ -319,17 +324,17 @@ export function mountSite(root, world, model, siteView, thumbs, { viewer = false
   // Wind turbines turn; children whizz down helter-skelters.
   world.updaters.add(dt => {
     const t = performance.now() / 1000;
-    for (const g of pieces.values()) g.traverse(o => {
+    for (const [id, g] of pieces) { const live = S.day || S.riding === id; g.traverse(o => {
       if (o.userData.spin) o.rotation.z += dt * o.userData.spin * (world.wind || 1);
       if (o.userData.yspin) o.rotation.y += dt * o.userData.yspin;
-      if (o.userData.rideKid) o.visible = !S.day;      // (in a school day the children of the day ride: rides.js)
+      if (o.userData.rideKid) o.visible = !live;      // (in a school day the children of the day ride, and in a walk, you do: rides.js)
       if (o.userData.swing) o.rotation.x = Math.sin(t * o.userData.swing.speed) * o.userData.swing.amp;
       if (o.userData.rock) o.rotation.z = Math.sin(t * o.userData.rock.speed) * o.userData.rock.amp;
       // Moving parts inside rooms: joints that swing to and fro (wave) and parts that slide to and fro (glide).
       const wv = o.userData.wave; if (wv) o.rotation[wv.axis] = wv.base + Math.sin(t * wv.speed + wv.phase) * wv.amp;
       const gl = o.userData.glide; if (gl) o.position[gl.axis] = gl.base + Math.sin(t * gl.speed + gl.phase) * gl.amp;
       const zp = o.userData.zipline;
-      if (zp && S.day) { const live = zp.dayAt && performance.now() - zp.dayAt < 250; zp.rider.visible = true; zp.walker.visible = false; zp.rider.position.set(live ? zp.dayPos[0] : zp.x0, live ? zp.dayPos[1] : zp.y0, 0); }      // (the bar waits at the top, or rides with the child: rides.js)
+      if (zp && live) { const live = zp.dayAt && performance.now() - zp.dayAt < 250; zp.rider.visible = true; zp.walker.visible = false; zp.rider.position.set(live ? zp.dayPos[0] : zp.x0, live ? zp.dayPos[1] : zp.y0, 0); }      // (the bar waits at the top, or rides with the child: rides.js)
       else if (zp) {
         // Zip down the cable (holding the bar), land, walk back along the side, climb the steps (out of sight), again.
         const T = zp.period + zp.walk + zp.pause, k = (t + (o.parent?.parent?.id || 0) * 0.5) % T;
@@ -349,7 +354,7 @@ export function mountSite(root, world, model, siteView, thumbs, { viewer = false
         } else { zp.rider.visible = false; zp.walker.visible = false; }
       }
       const sl = o.userData.slide;
-      if (sl && S.day) o.visible = false;
+      if (sl && live) o.visible = false;
       else if (sl) {
         // Down the slide (sitting), then walk round to the door, then out of sight climbing the stairs.
         const T = sl.period + sl.walk + sl.pause, k = (t + (o.parent?.id || 0) * 0.37) % T;
@@ -368,7 +373,7 @@ export function mountSite(root, world, model, siteView, thumbs, { viewer = false
           for (const m of sl.arms) m.rotation.x = -sw * 0.8 * m.userData.s;
         } else o.visible = false;
       }
-    });
+    }); }
   });
 
   // ---------- picking ----------
@@ -1014,7 +1019,7 @@ export function mountSite(root, world, model, siteView, thumbs, { viewer = false
     setInside(true, { quiet: true });
     ui.hidden = true;
     document.body.classList.add('walking');
-    S.walking = startWalk({ world, model, root, yOf, crowd, walls: () => walls, setFloor: l => { S.floor = l; redraw(); }, onExit: () => { S.walking = null; ui.hidden = false; S.walkMode = false; document.body.classList.remove('walking'); setInside(false, { quiet: true }); } });
+    S.walking = startWalk({ world, model, root, yOf, crowd, walls: () => walls, pieceOf: id => pieces.get(id), obstaclesOf: id => obstaclesById.get(id), rideOf: id => { const g = pieces.get(id); return g ? rideDriver(g) : null; }, setRiding: id => { S.riding = id; }, setFloor: l => { S.floor = l; redraw(); }, onExit: () => { S.walking = null; S.riding = null; ui.hidden = false; S.walkMode = false; document.body.classList.remove('walking'); setInside(false, { quiet: true }); } });
   }
 
   function handleTap(x, y) {

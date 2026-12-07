@@ -1,6 +1,6 @@
 // The design: a list of programme boxes on the grid, with Minecraft-like rules.
 // box = { id, type, shape, colour, x, z, w, d, level, h }  (x, z = the corner square; w, d in squares; level, h in storeys)
-import { PROGRAMMES, SHAPES, MAX_LEVELS, MAX_SIZE, colourHex } from './catalogue.js';
+import { PROGRAMMES, SHAPES, LEVEL, MAX_LEVELS, MAX_SIZE, colourHex } from './catalogue.js';
 import { GRID, square, MAX_PAD } from './site.js';
 import { GAP, turnAngle } from './plan.js';
 
@@ -64,6 +64,26 @@ export class Model {
     }
     return out;
   }
+  // The building that stairs, a ramp or a bridge join on to (the first, leaving out any in `skip`), or null.
+  // (They stand at its height, so that their landing or deck meets its floor: see baseOf in sitescreen.js.)
+  joins(b, skip = new Set()) {
+    const found = (x, z, level) => {
+      const r = this.at(x, z, level);
+      if (r) return r.id !== b.id && !skip.has(r.id) ? r : null;
+      const u = this.at(x, z, level - 1);
+      return u && u.id !== b.id && !skip.has(u.id) && u.level + u.h === level && SHAPES[u.shape]?.flat ? u : null;
+    };
+    if (b.shape === 'stairs' || b.shape === 'spiral') {
+      for (const e of this.stairPlan(b).exits) { const t = found(e.tx, e.tz, b.level + e.k); if (t) return t; }
+    } else if (b.shape === 'ramp') {
+      if (b.w >= b.d) { for (let z = b.z; z < b.z + b.d; z++) { const t = found(b.x + b.w, z, b.level + b.h); if (t) return t; } }
+      else for (let x = b.x; x < b.x + b.w; x++) { const t = found(x, b.z + b.d, b.level + b.h); if (t) return t; }
+    } else if (b.shape === 'bridge' || b.shape === 'tube') {
+      if (b.w >= b.d) { for (let z = b.z; z < b.z + b.d; z++) { const t = found(b.x - 1, z, b.level) || found(b.x + b.w, z, b.level); if (t) return t; } }
+      else for (let x = b.x; x < b.x + b.w; x++) { const t = found(x, b.z - 1, b.level) || found(x, b.z + b.d, b.level); if (t) return t; }
+    }
+    return null;
+  }
   // How a staircase runs, and the ways off it. Its flights go to and fro along one axis: flight k (from 0) climbs
   // towards one end and stops at a landing there, level with storey k + 1. A landing opens on to whatever is
   // beside it at that height (a room, a flat roof, a bridge, the running track): straight ahead off its end, or
@@ -82,9 +102,9 @@ export class Model {
       // (A spiral turns so its top step faces the first way off.)
       for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
         const tx = Math.floor(cx + dx * (p.w / 2 + 0.5)), tz = Math.floor(cz + dz * (p.d / 2 + 0.5));
-        if (leadsTo(tx, tz, p.level + p.h)) return { start: 1, exits: [{ dx, dz, k: p.h, start: 1, x: cx, z: cz, tx, tz }] };
+        if (leadsTo(tx, tz, p.level + p.h)) return { start: 1, exits: [{ dx, dz, k: p.h, start: 1, x: cx, z: cz, tx, tz }], feet: [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([ux, uz]) => [Math.floor(cx + ux), Math.floor(cz + uz)]) };
       }
-      return { start: 1, exits: [] };
+      return { start: 1, exits: [], feet: [] };
     }
     const a = turnAngle(p), long = p.w >= p.d, co = Math.cos(a), si = Math.sin(a);
     const A = long ? [co, si] : [si, -co], B = long ? [-si, co] : [co, si];      // along the flights, and across them
@@ -103,7 +123,33 @@ export class Model {
       return out;
     };
     const one = plan(1), two = plan(-1), score = q => Math.max(0, ...q.filter(e => e.end).map(e => e.k)) * 100 + q.length;
-    return score(two) > score(one) ? { start: -1, exits: two } : { start: 1, exits: one };
+    const start = score(two) > score(one) ? -1 : 1, reach = Math.max(p.w, p.d) / 2 + 0.5, side = Math.min(p.w, p.d) / 2 + 0.5;
+    // (feet: the ground squares you can step on to the first flight from: beyond its foot, and beside it.)
+    return { start, exits: start < 0 ? two : one, feet: [[Math.floor(cx - A[0] * start * reach), Math.floor(cz - A[1] * start * reach)], [Math.floor(cx - B[0] * side), Math.floor(cz - B[1] * side)]] };
+  }
+  // The way up a staircase to one of its ways off (an entry of stairPlan().exits): points [x, height above the
+  // stairs' foot, z] in the world, from the ground at the foot of the first flight, up each flight, across each
+  // landing and over the threshold. (The sizes are the stairs' own, in shapes.js.)
+  stairWay(p, e) {
+    const cx = p.x + p.w / 2, cz = p.z + p.d / 2, out = [], top = e.k * LEVEL;
+    if (p.shape === 'spiral') {
+      const N = e.k * 12, da = (Math.PI * 2 / 12) * 0.9, face = Math.atan2(e.dz, e.dx), r = 0.24;
+      for (let i = -1; i < N; i++) { const a = face - (N - i) * da; out.push([cx + Math.cos(a) * r, Math.max(0, (i + 1) * LEVEL / 12), cz + Math.sin(a) * r]); }
+      out.push([cx + e.dx * 0.25, top, cz + e.dz * 0.25], [cx + e.dx * (p.w / 2 + 0.1), top, cz + e.dz * (p.d / 2 + 0.1)]);
+      return out;
+    }
+    const a = turnAngle(p), long = p.w >= p.d, co = Math.cos(a), si = Math.sin(a), A = long ? [co, si] : [si, -co], B = long ? [-si, co] : [co, si];
+    const L = Math.max(p.w, p.d) - 2 * GAP, W = Math.min(p.w, p.d) - 2 * GAP, land = Math.min(0.2, L * 0.2), run = L - 2 * land, lane = 0.015 + (W - 0.03) / 4;
+    const at = (u, w, y) => [cx + A[0] * u + B[0] * w, y, cz + A[1] * u + B[1] * w];
+    for (let f = 0; f < e.k; f++) {
+      const dir = e.start * (f % 2 ? -1 : 1), side = f % 2 ? 1 : -1, y0 = f * LEVEL, end = dir * (run / 2 + land / 2);
+      if (f === 0) out.push(at(-end, side * lane, 0));
+      out.push(at(-dir * run / 2, side * lane, y0), at(dir * run / 2, side * lane, y0 + LEVEL), at(end, side * lane, y0 + LEVEL));
+      if (f < e.k - 1) out.push(at(end, -side * lane, y0 + LEVEL));
+    }
+    const reach = e.end ? land / 2 + GAP + 0.08 : W / 2 + GAP + 0.08;
+    out.push([e.x, top, e.z], [e.x + e.dx * reach, top, e.z + e.dz * reach]);
+    return out;
   }
   // Where bridges, tubes, covered walkways, stairs and ramps arrive at this room: [{ x, z, k }], the square the
   // link ends on and which storey of the room it reaches, so the room can have a door facing it.

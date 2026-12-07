@@ -96,8 +96,12 @@ export function mountSite(root, world, model, siteView, thumbs, { viewer = false
   // ---------- drawing the design ----------
   // A building stands at the lowest level of the ground under it; the ground is levelled to meet it (no plinth).
   // Rooms stacked on top stand on whatever holds them up.
-  function baseOf(b, seen = 0) {
-    if (b.level > 0 && seen < 12) for (const [x, z] of model.squares(b)) { const s = model.at(x, z, b.level - 1); if (s && s.id !== b.id) return baseOf(s, seen + 1); }
+  function baseOf(b, seen = new Set()) {
+    seen.add(b.id);
+    if (b.level > 0) for (const [x, z] of model.squares(b)) { const s = model.at(x, z, b.level - 1); if (s && !seen.has(s.id)) return baseOf(s, seen); }
+    // Stairs, a ramp or a bridge stand at the height of the building they join, so their landing meets its floor.
+    const joined = model.joins(b, seen);
+    if (joined) return baseOf(joined, seen);
     let m = Infinity; for (let x = b.x; x < b.x + b.w; x++) for (let z = b.z; z < b.z + b.d; z++) { const q = square(x, z); if (q?.build) m = Math.min(m, q.base || 0); }
     return m === Infinity ? 0 : m;
   }

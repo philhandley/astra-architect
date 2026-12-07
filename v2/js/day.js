@@ -136,13 +136,21 @@ export class SchoolDay {
         if (near.length) door = near[Math.floor(near.length / 2) % near.length];
         doors = near.map(([x, z]) => [x, z]);
       } else {
-        // Upper rooms are reached by stairs (or a ramp) next to the building.
-        const st = stairs.find(s => s.level === 0 && s.level + s.h >= b.level && m.squares(s).some(([x, z]) => sq.some(([qx, qz]) => Math.abs(qx - x) + Math.abs(qz - z) === 1)));
-        if (!st) continue;
-        const [sx, sz] = m.squares(st)[0], near = [];
-        for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (!this.blocked(sx + dx, sz + dz)) near.push([sx + dx, sz + dz]);
-        if (!near.length) continue;
-        door = near[0]; climb = { x: sx + 0.5, z: sz + 0.5 };
+        // Upper rooms (and things on roofs) are reached by stairs with a landing at their height: the children walk
+        // up the flights and across the landings (climb.way). Failing that, by any stairs or ramp beside the building.
+        for (const s of stairs) {
+          if (s.level !== 0 || s.type !== 'stairs' || climb) continue;
+          const plan = m.stairPlan(s), e = plan.exits.find(e => s.level + e.k === b.level && sq.some(([x, z]) => x === e.tx && z === e.tz)), foot = e && plan.feet.find(([x, z]) => !this.blocked(x, z));
+          if (foot) { const ys = this.yOf(s); door = foot; climb = { way: m.stairWay(s, e).map(([x, hgt, z]) => v3(x, ys + hgt, z)) }; }
+        }
+        if (!climb) {
+          const st = stairs.find(s => s.level === 0 && s.level + s.h >= b.level && m.squares(s).some(([x, z]) => sq.some(([qx, qz]) => Math.abs(qx - x) + Math.abs(qz - z) === 1)));
+          if (!st) continue;
+          const [sx, sz] = m.squares(st)[0], near = [];
+          for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (!this.blocked(sx + dx, sz + dz)) near.push([sx + dx, sz + dz]);
+          if (!near.length) continue;
+          door = near[0]; climb = { x: sx + 0.5, z: sz + 0.5 };
+        }
       }
       if (!door && b.shape !== 'tree') continue;
       let zone;
@@ -150,15 +158,15 @@ export class SchoolDay {
         const o = outline(b), fy = y0 + storeyFloor(b, b.level) + 0.02;
         zone = { ox: cx, oy: fy, oz: cz, w: b.w, d: b.d, inside: o.inside, margin: 0.12, boxId: b.id, indoor: true, obstacles: this.obstaclesOf?.(b.id) || [] };
         // The real doorways (plan.js), so people go in and out through them and not through the wall beside.
-        if (b.level === 0) try {
+        try {
           const bb = { ...b, links: m.links(b) }, runs = wallRuns(bb, 0);
-          zone.entries = openings(bb, 0, runs).filter(op => op.door && !op.arch).map(op => { const p = runAt(runs[op.run], (op.s0 + op.s1) / 2); return { out: [cx + p.x + p.nx * 0.24, cz + p.z + p.nz * 0.24], in: [cx + p.x - p.nx * 0.2, cz + p.z - p.nz * 0.2] }; }).filter(e => !this.blocked(Math.floor(e.out[0]), Math.floor(e.out[1])));
+          zone.entries = openings(bb, 0, runs).filter(op => op.door && !op.arch).map(op => { const p = runAt(runs[op.run], (op.s0 + op.s1) / 2); return { out: [cx + p.x + p.nx * 0.24, cz + p.z + p.nz * 0.24], in: [cx + p.x - p.nx * 0.2, cz + p.z - p.nz * 0.2] }; }).filter(e => b.level > 0 || !this.blocked(Math.floor(e.out[0]), Math.floor(e.out[1])));
         } catch (e) { /* no doorway found: straight in */ }
       } else {
         const topY = TOP_Y[b.shape] ?? 0.012, pad = ['tree', 'slide', 'playground', 'zipline', 'rocket', 'weather', 'greenhouse', 'observatory'].includes(b.type) || b.shape === 'tree' ? 0.5 : -0.1;
         zone = { rect: { x0: b.x - pad, z0: b.z - pad, x1: b.x + b.w + pad, z1: b.z + b.d + pad }, oy: y0 + topY, boxId: b.id, ok: pad > 0 ? (x, z) => !this.blocked(Math.floor(x), Math.floor(z)) || this.model.at(Math.floor(x), Math.floor(z), 0)?.id === b.id : null };
       }
-      if (zone?.entries?.length) { doors = zone.entries.map(e => [Math.floor(e.out[0]), Math.floor(e.out[1])]); door = doors[0]; }      // (routes end at a real doorway)
+      if (b.level === 0 && zone?.entries?.length) { doors = zone.entries.map(e => [Math.floor(e.out[0]), Math.floor(e.out[1])]); door = doors[0]; }      // (routes end at a real doorway)
       door = door || [Math.floor(cx), Math.floor(cz)];
       const place = { b, type, door, doors: doors?.length ? doors : [door], climb, zone, seats: (this.seatsOf?.(b.id) || []).slice(), cap: sq.length * (CLASSES.has(type) ? 7 : 6), ride: RIDES[b.shape] || 0 };
       if (place.ride) {
@@ -335,13 +343,17 @@ export class SchoolDay {
     const at = ([x, z]) => f.dist[x + z * W];
     // Out of a room by the way out that is quickest overall (counting the steps to reach it).
     let startSq;
-    if (from && from !== 'gate' && from.zone?.indoor && from.zone.inside(pos.x - from.zone.ox, pos.z - from.zone.oz, -0.05)) {
+    const there = from && from !== 'gate' ? from : null, way = there?.climb?.way;
+    const inRoom = there?.zone?.indoor && there.zone.inside(pos.x - there.zone.ox, pos.z - there.zone.oz, -0.05), upThere = way && Math.abs(pos.y - there.zone.oy) < 0.3;
+    if (inRoom || upThere) {
       const outs = from.doors || [from.door];
       startSq = outs.reduce((a, b) => (at(b) + Math.hypot(b[0] + 0.5 - pos.x, b[1] + 0.5 - pos.z) < at(a) + Math.hypot(a[0] + 0.5 - pos.x, a[1] + 0.5 - pos.z) ? b : a));
-      if (from.climb) path.push(v3(from.climb.x, from.zone.oy, from.climb.z), v3(from.climb.x, 0.012, from.climb.z));
-      const ent = nearestEntry(from.zone, startSq);
-      if (ent) path.push(v3(ent.in[0], from.zone.oy, ent.in[1]), v3(ent.out[0], 0.012, ent.out[1]));
-      path.push(v3(startSq[0] + 0.5 + J() * 0.5, 0.012, startSq[1] + 0.5 + J() * 0.5));
+      // Out through the door; from upstairs, back down the stairs the way they came up.
+      const ent = from.zone.indoor && (way || !from.climb) ? nearestEntry(from.zone, way ? [Math.floor(way[way.length - 1].x), Math.floor(way[way.length - 1].z)] : startSq) : null;
+      if (ent) path.push(v3(ent.in[0], from.zone.oy, ent.in[1]), v3(ent.out[0], way ? from.zone.oy : 0.012, ent.out[1]));
+      if (way) for (let i = way.length - 1; i >= 0; i--) path.push(way[i].clone());
+      else if (from.climb) path.push(v3(from.climb.x, from.zone.oy, from.climb.z), v3(from.climb.x, 0.012, from.climb.z));
+      path.push(v3(startSq[0] + 0.5 + J() * 0.5, Math.max(0.012, square(startSq[0], startSq[1])?.base || 0), startSq[1] + 0.5 + J() * 0.5));
     } else {
       startSq = [Math.floor(pos.x), Math.floor(pos.z)];
       if (!isFinite(at(startSq))) { let best = null; for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const s = [startSq[0] + dx, startSq[1] + dz]; if (s[0] >= 0 && s[1] >= 0 && s[0] < W && s[1] < GRID.d && isFinite(at(s)) && (!best || at(s) < at(best))) best = s; } if (best) startSq = best; }
@@ -349,10 +361,11 @@ export class SchoolDay {
     // Then square by square downhill on the distance map, to the nearest way in.
     let i = startSq[0] + startSq[1] * W, guard = 0;
     while (f.next[i] >= 0 && guard++ < 200) { i = f.next[i]; const x = i % W, z = (i - x) / W; path.push(v3(x + 0.5 + J(), Math.max(0.012, square(x, z)?.base || 0), z + 0.5 + J())); }
-    if (dest !== 'gate' && dest.climb) path.push(v3(dest.climb.x, 0.012, dest.climb.z), v3(dest.climb.x, dest.zone.oy, dest.climb.z));
+    if (dest !== 'gate' && dest.climb?.way) for (const p of dest.climb.way) path.push(p.clone());
+    else if (dest !== 'gate' && dest.climb) path.push(v3(dest.climb.x, 0.012, dest.climb.z), v3(dest.climb.x, dest.zone.oy, dest.climb.z));
     if (dest !== 'gate' && dest.zone.indoor) {
-      const last = path.length ? [Math.floor(path[path.length - 1].x), Math.floor(path[path.length - 1].z)] : startSq, ent = nearestEntry(dest.zone, last);
-      if (ent) path.push(v3(ent.out[0], 0.012, ent.out[1]), v3(ent.in[0], dest.zone.oy, ent.in[1]), v3(ent.in[0] * 0.7 + dest.zone.ox * 0.3, dest.zone.oy, ent.in[1] * 0.7 + dest.zone.oz * 0.3));
+      const last = path.length ? [Math.floor(path[path.length - 1].x), Math.floor(path[path.length - 1].z)] : startSq, ent = dest.climb && !dest.climb.way ? null : nearestEntry(dest.zone, last);
+      if (ent) path.push(v3(ent.out[0], dest.climb ? dest.zone.oy : 0.012, ent.out[1]), v3(ent.in[0], dest.zone.oy, ent.in[1]), v3(ent.in[0] * 0.7 + dest.zone.ox * 0.3, dest.zone.oy, ent.in[1] * 0.7 + dest.zone.oz * 0.3));
       else path.push(v3(dest.zone.ox, dest.zone.oy, dest.zone.oz));
     }
     return path;

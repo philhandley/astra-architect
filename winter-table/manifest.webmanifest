@@ -2,7 +2,7 @@
   "name": "Winter Table",
   "short_name": "Winter Table",
   "description": "Christmas meal plan, shopping & home workouts",
-  "start_url": "./",
+  "start_url": "./planner.html",
   "scope": "./",
   "id": "./",
   "display": "standalone",

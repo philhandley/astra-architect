@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="robots" content="noindex,nofollow">
 <title>Winter Table</title>
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="./manifest.webmanifest?v=20261215-3">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="icon" href="./icon.png">
 <link rel="stylesheet" href="./style.css?v=20261215-3">
@@ -25,4 +25,9 @@
 <script src="./dinners.js"></script>
 <script src="./specials.js"></script>
 <script src="./app.js?v=20261215-3"></script>
+<script type="module">
+if ('serviceWorker' in navigator && location.protocol==='https:') {
+  navigator.serviceWorker.register('./menu-worker.js',{scope:'./'}).catch(()=>{})
+}
+</script>
 </body></html>

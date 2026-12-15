@@ -1,0 +1,72 @@
+const batches=[]
+function batch(start,title,prep,time,desc,source,items,steps,nights){
+ const b={start,title,prep,time,desc,source,items:parse(items),steps:steps.split('|'),count:nights.length*2,pic:batches.length,nights:nights.map(([title,time,i,how])=>({title,time,items:parse(i),how}))}
+ batches.push(b)
+}
+batch(0,'Chicken, leek & butter bean pie',12,40,'Golden filo over a creamy mustard filling. Set half the filling aside for tomorrow’s pasta.','Emily English · So Good, chicken and greens pot pie, PDF p. 235. Also inspired by BOSH! More Plants, p. 268.',
+'chick600 leek350 peas200 butter1 garlic2 oil15 milk400 flour25 must3 stock1 pepper1',
+'Heat the oven to 190°C fan. Dice chicken into small chunks. Wash and slice the leeks. Brown chicken in oil for 5–6 minutes in a wide pan, then soften the leeks for 5 minutes.|Stir in crushed garlic and flour. Gradually add milk, mustard, pepper and the stock cube dissolved in 150 ml hot water. Add drained beans and peas. Simmer, stirring for about 10 minutes until thick and chicken is cooked through.|Divide the filling equally between a small oven dish for tonight and a shallow container for tomorrow. Only put a pastry lid on tonight’s half.',
+[['Chicken, leek & butter bean pie',15,'filo100 oil10','Loosely scrunch the filo over tonight’s hot filling, brush with oil and bake for 12–15 minutes until crisp and bubbling.'],
+['Creamy chicken & leek fusilli',14,'pasta130 lemon1 spin100','Boil the pasta according to the pack. Cook spinach in a second pan, stir in the chilled filling and a splash of pasta water. Heat until steaming throughout. Toss with drained pasta and lemon zest and juice.']])
+batch(2,'Chipotle beef & black bean chilli',12,38,'Dark chocolate adds depth to the smoky sauce. One pot makes jackets, crisp tacos and a rice bowl.','Dr Rupy Aujla · Healthy High Protein, red bean stew with chocolate and spices, PDF p. 196.',
+'beef750 black2 toms2 onion2 carrot300 pep2 garlic4 chip35 cumin3 pap2 puree40 choc25 oil15 stock1',
+'Soften diced onions and peppers in oil for 5 minutes. Add beef and brown thoroughly, breaking it up with a spoon. Grate in the carrots.|Add crushed garlic, chipotle, cumin, paprika and tomato purée. Stir for 1 minute. Add tomatoes, drained beans and a stock cube dissolved in 250 ml water.|Bubble gently, partly covered, for 20 minutes or until rich and cooked through. Stir in the chocolate. Divide into three equal tubs for two.',
+[['Smoky chilli jackets',14,'pot500 yog100 lime1','While the chilli cooks, scrub and pierce two potatoes. Microwave for 9–14 minutes until soft. Split and pile on the chilli, yoghurt and lime.'],
+['Crispy chilli tacos & pink slaw',12,'wrap2 cab150 lime1 cheese50','Heat the chilled chilli until steaming throughout. Fill each wrap with chilli and grated cheese, fold and toast in a dry pan until crisp. Serve with finely shredded cabbage squeezed with lime.'],
+['Chipotle rice bowls with lime salsa',12,'rice1 tom200 cuke0.5 lime1 yog100','Simmer the fully thawed chilli until steaming throughout. Heat a fresh rice pouch following the pack. Spoon over rice and finish with diced tomatoes and cucumber, lime and yoghurt.']])
+batch(5,'Harissa meatballs & red pepper orzo',15,35,'Turkey meatballs simmer in a smoky tomato sauce. Save half before cooking the orzo.','Emily English · So Good, meatball and ricotta al forno, PDF p. 251, and her beef and ricotta meatball video.',
+'turkey600 oat35 egg1 har40 garlic3 oreg2 pep2 onion1 toms2 carrot200 oil15',
+'Mix turkey, oats, egg, half the harissa, one minced garlic clove and oregano. Shape into 20 small balls with damp hands. Brown in oil in a large pan for 5 minutes. Lift onto a plate.|Soften diced peppers and onion and grated carrot in the pan for 5 minutes. Add remaining garlic and harissa, tomatoes and 100 ml water. Return the meatballs and their juices.|Cover and simmer for 15 minutes, turning gently, until the centres are cooked through. Divide sauce and meatballs equally for two nights.',
+[['Harissa meatballs & red pepper orzo',12,'orzo140 feta60','Cook the orzo in boiling water following the pack while the sauce simmers. Drain, stir through tonight’s portion and crumble feta over the top.'],
+['Meatball pittas with lemon slaw',10,'pitta2 cab150 lemon1 yog120 cuke0.5','Reheat meatballs and sauce until piping hot through the middle. Thinly slice cabbage and cucumber, dress with lemon and yoghurt. Tuck halved meatballs into warm pittas. Serve extra sauce alongside.']])
+batch(7,'Ginger, peanut & sweet potato stew',10,32,'A silky, lime-sharp stew with chickpeas and spinach. Tomorrow it becomes a thick satay soup.','ZOE · Creamy peanut and sweet potato stew, adapted with chickpeas and ginger.',
+'sweet650 pea2 pb100 toms1 spin250 onion1 garlic3 ginger30 cumin2 chilli0.5 stock1 oil10 lime1',
+'Peel and finely chop the onion, garlic and ginger. Cut scrubbed sweet potatoes into 1.5 cm cubes. Soften onion in oil for 4 minutes. Add garlic, ginger, cumin and chilli for a minute.|Stir in potato, tomatoes, drained chickpeas and 550 ml stock made with the cube. Simmer covered for about 16 minutes, until the potatoes are tender.|Loosen peanut butter with a ladleful of broth, return to the pan with spinach and cook until hot through. Squeeze in lime and divide in half.',
+[['Peanut stew with toasted seeds',3,'seed30 yog150','Toast pumpkin seeds in a dry pan until they start to pop. Top both bowls with seeds and a swirl of Greek yoghurt.'],
+['Satay soup & toasted pitta shards',10,'pitta2 lime1','Add 250 ml water to the chilled stew. Blend half, return to the pot and heat until steaming throughout. Finish with lime. Toast the pittas and cut into shards to dip.']])
+batch(11,'Thai coconut fish curry',8,27,'Make the coconut base once. Poach the fish fresh each evening so it stays tender.','Dr Rupy Aujla · Healthy High Protein, lazy coconut fish curry, PDF p. 215.',
+'thai60 coco1 ginger20 onion1 pep2 garlic2 oil10 pea1',
+'Finely slice onion and peppers. Warm oil in a deep pan and fry the vegetables for 5 minutes. Stir in grated ginger, garlic and curry paste for 1 minute.|Add coconut milk, drained chickpeas and 200 ml water. Simmer for 8 minutes. Split the sauce in two before adding any fish. Chill half for tomorrow.',
+[['Thai coconut fish curry',12,'fish340 rice1 peas150 lime1','Bring half the sauce to a simmer, add peas and 3 cm chunks of fully defrosted fish. Cover and gently cook for 7–10 minutes or until opaque, flaking and hot through. Heat fresh rice per pack and finish with lime.'],
+['Coconut fish & broccoli laksa bowls',15,'fish340 broc250 lime1 rice1','Add 250 ml water and frozen broccoli to the chilled sauce. Bring to a bubbling simmer until piping hot. Add chunks of thawed fish, cover and poach until opaque, flaking and hot through, about 7–10 minutes. Serve as a soupy bowl with freshly heated rice and lime.']])
+batch(13,'Chicken tikka & red lentil dhal',12,45,'Charred tikka chicken in a thick, gingery dhal. Keep the final two portions in the freezer.','A winter variation on the lentil and chicken combinations in Dr Rupy’s Healthy High Protein, PDF p. 386.',
+'chick850 lent240 tikka110 toms2 garlic4 ginger30 onion2 spin300 oil20 cumin2',
+'Cut chicken into small chunks and coat with half the tikka paste. Brown in oil in two batches in a deep pan, about 6 minutes in total. Set the chicken aside.|Soften finely diced onions for 5 minutes. Stir in grated ginger, garlic, cumin and remaining tikka paste. Rinse the lentils and add with the tomatoes and 900 ml water.|Return chicken and juices to the pot. Bring to the boil and cook per lentil pack, usually 20–25 minutes. Stir frequently, adding water if needed. Add spinach for the last 5 minutes. Check lentils are soft and chicken is fully cooked. Divide into thirds.',
+[['Chicken tikka dhal & warm pittas',4,'pitta2 yog120 lemon1','Squeeze lemon over tonight’s dhal and add a little Greek yoghurt. Toast two pittas and tear into warm wedges.'],
+['Tikka jackets with cucumber raita',15,'pot500 yog150 cuke0.5 cumin0.5','Scrub and pierce the potatoes, then microwave until fluffy, about 9–14 minutes. Reheat the chilled dhal until piping hot. Top the potatoes with dhal and a mix of grated cucumber, yoghurt and cumin.'],
+['Lemon dhal & crispy broccoli bowls',15,'broc300 rice1 lemon1 oil5','Sear broccoli in oil with a splash of water until tender and browned. Heat thawed dhal with a splash of water until steaming throughout. Heat fresh rice per pack. Pile into bowls and squeeze lemon over the broccoli.']])
+batch(16,'Sage, sausage & greens lasagne',12,35,'A bubbling, cheesy one-pan lasagne with mushrooms and spinach, with no layering.','Inspired by Emily English’s creamy sausage and greens broken lasagne. This version uses cannellini beans and spinach.',
+'saus500 mush300 leek250 spin250 cannel1 las220 cream120 cheese80 garlic3 sage2 must2 stock1 oil10',
+'Heat the oven to 190°C fan. Slit and remove sausage skins. Brown the meat in oil, breaking into small pieces. Add sliced mushrooms and washed, sliced leeks. Cook for 7–8 minutes until the meat is cooked through and the veg has softened.|Add garlic, sage, mustard, spinach, drained beans and the stock cube dissolved in 650 ml boiling water. Stir in cream cheese. Break lasagne sheets into small pieces and submerge one by one.|Simmer 10–12 minutes, stirring to separate the sheets. Add a little more hot water if needed. Transfer to an ovenproof dish, scatter with grated cheddar and bake for 10 minutes until golden, hot through and tender. Divide in two.',
+[['Golden sausage & sage lasagne',3,'tom200 vine10','Serve half the lasagne between two with sliced tomatoes dressed in cider vinegar.'],
+['Crispy-edged lasagne & apple slaw',15,'apple1 carrot150 cab150 vine15 yog60','Cover lasagne with a splash of water and reheat in the oven at 180°C fan until steaming throughout, allowing 20–25 minutes. Uncover for the last 5 minutes. Grate the apple and carrot into shredded cabbage, then dress with yoghurt and vinegar.']])
+batch(18,'Beef & lamb döner',15,35,'Roll the spiced mince thinly between sheets of baking parchment. Three nights, three different finishes.','A home-made version with grated onion, Greek yoghurt and extra virgin olive oil.',
+'beef500 lamb500 onion1 garlic4 yog70 oil15 cumin3 pap3 oreg2 chilli1 salt3 pepper2 paper4',
+'Heat the oven to 200°C fan. Grate the onion and squeeze it very dry in a clean cloth or sieve. Mix both minces with the onion, crushed garlic, yoghurt, oil, cumin, paprika, oregano, chilli, salt and pepper. Knead for 2 minutes until sticky.|Split into two. Roll each half between two sheets of oven-safe baking parchment to a uniform 5–7 mm thick, roughly 27 × 35 cm. Peel away the top sheets and slide the bottom sheets onto two rimmed trays. Check the paper’s temperature rating.|Bake flat for about 12–18 minutes, swapping trays halfway. Check the thickest parts reach 75°C for 30 seconds, with no pink meat. Return to the oven as needed. Use clean utensils to cut into thin strips. Divide into thirds. Save two portions in the fridge and freeze the last two promptly.|For crisp edges, flash tonight’s strips in a hot dry frying pan for a minute or two. Keep the other portions soft until you reheat them.',
+[['Döner pittas & garlic yoghurt',5,'pitta2 tom200 cuke0.5 cab100 red0.5 yog150 garlic1 lemon1','Mix yoghurt, crushed garlic and lemon juice. Stuff warmed pittas with the hot strips, diced tomatoes, cucumber, shredded cabbage and fine red onion. Spoon over garlic sauce.'],
+['Loaded döner wedges',27,'pot500 oil10 pap1 yog150 cuke0.5 garlic1 tom150 cab120','Cut scrubbed potatoes into thin wedges, toss in oil and paprika and roast at 210°C fan for 25–30 minutes until tender. Reheat chilled strips in a pan with a splash of water until steaming throughout, then crisp. Top wedges with the meat, tomato, shredded cabbage and garlicky cucumber yoghurt.'],
+['Chopped döner & lemon pitta salad',12,'pitta2 tom250 cuke0.5 red0.5 cab150 lemon1 yog120 cumin0.5','Chop tomatoes, cucumber, onion and cabbage. Tear in toasted pitta and dress with lemon, cumin and yoghurt. Reheat fully thawed strips in a pan with a splash of water until steaming throughout, then let the edges brown. Scatter over the salad.']])
+batches[6].nights[1].time=25
+batches[7].nights[1].time=30
+const breakfasts='crumble brunch pear pancake carrot berry eggy crumble pear brunch - berry pancake carrot eggy pear brunch pancake berry crumble carrot'.split(' ')
+const lunches='melt jacket satay soup shak salmon ques jacket gyros green - - melt green jacket satay salmon soup ques melt shak'.split(' ')
+const workouts='A R W B W R W A R W X W B W A R W B W R A'.split(' ')
+const reminders={
+ 0:'Save half the pie filling before adding the filo. Freeze any spare sliced bread.',
+ 2:'Freeze the final two chilli portions tonight. Tomorrow’s two go in the fridge.',
+ 3:'Tonight, move the two frozen chilli portions to the fridge for Saturday.',
+ 5:'Freeze the white fish straight away. Check use-by dates through Boxing Day and freeze spare pittas.',
+ 7:'Set aside tomorrow’s stew before adding toppings.',
+ 8:'Make the chocolate squares today if you fancy them. Freeze the spares once firm.',
+ 9:'Chinese takeaway tonight. Stick with your usual breakfast and lunch.',
+ 10:'Brunch and dinner out. Move 340 g frozen fish into a covered dish on the bottom fridge shelf tonight.',
+ 11:'Save half the curry base without fish. Defrost the second 340 g of fish in the fridge tonight.',
+ 12:'Use the second half of the coconut base with today’s fish. Heat a fresh pouch of rice.',
+ 13:'Freeze the last two portions of dhal tonight. Check the sausages will keep until 31 December.',
+ 14:'Tonight, move the two frozen dhal portions into the fridge for tomorrow.',
+ 16:'Set aside half the lasagne for New Year’s Day.',
+ 18:'Freeze the final two portions of döner. Keep the other two chilled for wedges.',
+ 19:'Move the last two portions of döner from freezer to fridge tonight.'
+}
+const shops=[[0,4,'15–19 Dec','Freeze spare bread and check the mince date for Thursday.'],[5,12,'20–27 Dec','Shop before Christmas. Keep the fish frozen until the reminders on 25 and 26 Dec. Choose long-dated dairy and eggs, freeze bread and check use-by dates.'],[13,17,'28 Dec – 1 Jan','Buy before New Year. Freeze sausages on purchase if necessary, then defrost in the fridge for 31 Dec.'],[18,20,'2–4 Jan','Buy fresh mince for today. Check your leftover spices, pittas and yoghurt first.']]
+

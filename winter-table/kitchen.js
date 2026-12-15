@@ -99,12 +99,16 @@ van tsp 12 0 0 18 Vanilla extract
 salt pinch 0 0 0 1 Salt
 pepper pinch 0 0 0 1 Black pepper
 `)
+foods(4,'beet ml 34 0.8 0 390 Beetroot juice, regular strength')
+foods(5,'blue g 45 0.9 1.5 600 Frozen blueberries')
 foods(7,'paper sheet 0 0 0 5 Baking parchment')
 const parse=s=>s?Object.fromEntries(s.split(' ').map(x=>{const [,id,n]=x.match(/^([a-z]+)([0-9.]+)$/);if(!goods[id])throw Error(x);return [id,Number(n)]})):{} 
 function sum(...lists){let b={};for(const obj of lists)for(let [k,v] of Object.entries(obj))b[k]=(b[k]||0)+v;return b}
 function calc(items,portions=1){let totals=[0,0,0,0];for(let [key,n] of Object.entries(items)){let {u,e,p,f,c}=goods[key];[e,p,f,c].forEach((v,i)=>totals[i]+=v*n/portions/(u=='g'||u=='ml'?i==3?1000:100:1))}return totals}
 const meals={}
 function quick(key,title,time,list,method){meals[key]={key,title,time,items:parse(list),steps:method.split('|'),count:2}}
+quick('smoothie','Beetroot & blueberry smoothie',2,'beet150 blue120','Use fresh washed blueberries or prepare frozen berries as directed on the pack. If cooking is required, cook first and chill before blending.|Blend with chilled beetroot juice until smooth. Divide between two small glasses, up to 150 ml each. Use ordinary juice, not concentrated shots.')
+quick('bowl','Banana & nut yoghurt bowl',2,'yog400 banana2 oat40 nuts70','Divide the Greek yoghurt between two bowls. Slice a banana over each, then scatter the oats and roughly chopped nuts on top. Serve as the second part of lunch.')
 quick('crumble','Apple crumble porridge',8,'oat110 milk350 apple2 yog300 nuts30 cinn1','Grate one apple and dice the other, leaving both skins on. Toast the nuts in a dry pan and set aside.|Simmer oats, grated apple, cinnamon, milk and a splash of water for 5 minutes. Divide and finish with yoghurt, diced apple and crushed nuts.')
 quick('brunch','Paprika eggs & whipped feta toast',12,'egg4 feta60 yog100 bread4 tom250 spin100 oil5 pap1','Mash feta with yoghurt and toast the bread. Warm the oil in a frying pan, soften chopped tomatoes with paprika and stir in spinach. Cook until hot and most liquid has evaporated.|Make four wells, break in the eggs, cover and cook until set. Spread toast with whipped feta and top with the eggs and veg.')
 quick('pear','Pear & ginger cheesecake bowls',6,'pear2 cottage300 yog150 oat80 nuts30 ginger8 dates30','Beat cottage cheese with yoghurt and finely grated ginger. Toast oats and chopped nuts for 3 minutes in a dry pan until fragrant.|Layer the cream, diced pears and chopped dates, then sprinkle the toasted crumble over both bowls.')

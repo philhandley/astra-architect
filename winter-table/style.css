@@ -127,3 +127,11 @@ mark{background:#f9e3c7;color:inherit}
 @media print{header,nav,button.mini,.actions,.pills,progress,#note,.about,.noprint{display:none!important}main{padding:0}body{background:white}.step{min-height:26px;padding:4px 0;font-size:10pt}.card{padding:8px 14px;break-inside:avoid}.collection{display:block;columns:2}.collection .card{margin-bottom:8px}.hero,.traincard{color:black;background:white}.hero:after,.hero .photo{display:none}.hero{min-height:0;aspect-ratio:auto}dialog[open]{position:static;max-height:none;width:100%;overflow:visible}body:has(dialog[open]) main{display:none}body:has(dialog[open]){overflow:visible}}
 
 .watch{display:grid;grid-template-columns:1.15fr 1fr;gap:8px}.watch a.btn{margin:0;padding:10px 8px;text-align:center;gap:5px;font-size:.92rem}.browse{margin-bottom:18px}.browse h3{font-size:1.42rem}@media(max-width:900px){.browse{max-width:655px;margin:0 auto 16px}.browse small{font-size:.82rem}.browse{padding:15px 14px;gap:12px}}@media(max-width:380px){.watch{grid-template-columns:1fr}.browse .tile{width:40px}.browse .right{display:none}}
+
+.morning{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--pale);border-radius:15px;padding:4px;margin-top:16px}
+.morning button{min-height:42px;padding:7px 4px;text-align:center;font-size:.89rem;line-height:1.15;font-weight:600;border-radius:12px}
+.morning button[aria-pressed=true]{background:var(--ink);color:white}
+.tile.berryglass{background:#f8e7eb}
+.berryglass svg{width:75%;height:75%}
+.creatine{margin:20px 0 14px;padding:16px 18px;background:#f7eaef;border-radius:16px;color:#622342}
+.creatine p{margin-top:6px}

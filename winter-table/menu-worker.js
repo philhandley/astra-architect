@@ -3,7 +3,7 @@ const root = self.registration.scope
 const menuCache = 'winter-table-menu-v1'
 const pages = new Set(['', 'index.html', 'planner.html'])
 const files = new Set(['app.js','kitchen.js','dinners.js','specials.js','style.css',
-  'icon.png','plates.jpg','food.jpg','manifest.webmanifest'])
+  'icon.png','pot.png','meals.jpg','plates.jpg','food.jpg','manifest.webmanifest'])
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', event => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     let res
     try {
-      res = await fetch(req, {cache: pages.has(file) ? 'no-cache' : 'default'})
+      res = await fetch(req, {cache: pages.has(file) ? 'reload' : 'default'})
     } catch (error) {
       const saved = await caches.open(menuCache).then(cache => cache.match(key))
       if (saved) return saved

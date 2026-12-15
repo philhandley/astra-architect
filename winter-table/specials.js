@@ -22,27 +22,36 @@ fishs ml 60 10 0 800 Fish sauce
 ses g 573 18 12 1280 Sesame seeds
 rose tsp 4 0 0 6 Dried rosemary
 `)
-quick('pesto','Silky red pepper & tomato pasta',15,'pasta150 roast1 silk300 sun5 har6 garlic1 basil10 parm20','Boil the pasta until just tender. Save a mug of starchy water. Drain the roasted peppers and silken tofu. Use silken tofu here so the sauce blends smoothly.|Blitz the peppers, tofu, five sun-dried tomatoes, harissa, crushed garlic and half the basil. Simmer in a wide pan for a few minutes until hot.|Toss with pasta and a little cooking water to make a glossy sauce. Finish with parmesan and torn basil.')
-quick('soup','Pepper soup & honey-feta toasties',18,'roast1 red1 tom150 pea1 pass250 har10 stock1 cottage220 bread4 feta50 honey10 garlic1 lemon1 oil5','Cook diced red onion, halved tomatoes, garlic and harissa in oil for 4 minutes. Add drained peppers, rinsed chickpeas, passata and the stock cube made up with 600 ml hot water. Simmer for 10 minutes.|Remove from the heat and blend carefully with 100 g cottage cheese. Set half the soup aside for tomorrow. Cool and refrigerate within two hours.|Make two toasties today. Mix 60 g cottage cheese, 25 g feta, half the honey and a little lemon zest. Divide between two slices, close with the other slices and toast both sides in a dry pan. Dip in hot soup with a squeeze of lemon.')
+quick('pesto','Red pepper & sun-dried tomato pasta',15,'pasta150 roast1 silk300 sun5 har6 garlic1 basil10 parm20','Boil the pasta until just tender. Save a mug of starchy water. Drain the roasted peppers and silken tofu. Use silken tofu here so the sauce blends smoothly.|Blitz the peppers, tofu, five sun-dried tomatoes, harissa, crushed garlic and half the basil. Simmer in a wide pan for a few minutes until hot.|Toss with pasta and a little cooking water to make a glossy sauce. Finish with parmesan and torn basil.')
+quick('soup','Red pepper & chickpea soup with honey-feta toasties',18,'roast1 red1 tom150 pea1 pass250 har10 stock1 cottage220 bread4 feta50 honey10 garlic1 lemon1 oil5','Cook diced red onion, halved tomatoes, garlic and harissa in oil for 4 minutes. Add drained peppers, rinsed chickpeas, passata and the stock cube made up with 600 ml hot water. Simmer for 10 minutes.|Remove from the heat and blend carefully with 100 g cottage cheese. Set half the soup aside for tomorrow. Cool and refrigerate within two hours.|Make two toasties today. Mix 60 g cottage cheese, 25 g feta, half the honey and a little lemon zest. Divide between two slices, close with the other slices and toast both sides in a dry pan. Dip in hot soup with a squeeze of lemon.')
 meals.soup.items=parse('roast1 red1 tom150 pea1 pass250 har10 stock1 cottage100 garlic1 oil5')
 meals.soup.count=4
 quick('dipper','Honey-feta toasties',8,'cottage60 bread4 feta25 honey5 lemon0.5','Stir 60 g cottage cheese, 25 g crumbled feta, honey and a little lemon zest together. Split the filling between two sandwiches. Dry-toast both sides until golden. Squeeze a little lemon into the soup.')
-quick('soup2','Pepper soup & fresh toasties',8,'','Heat yesterday’s reserved soup in a saucepan until steaming throughout, stirring often. Make the toasties fresh.')
+quick('soup2','Red pepper & chickpea soup with fresh toasties',8,'','Heat yesterday’s reserved soup in a saucepan until steaming throughout, stirring often. Make the toasties fresh.')
 meals.soup2.steps.push(meals.dipper.steps[0])
 meals.soup.source=meals.soup2.source=meals.pesto.source='Adapted from an Emily English recipe shared on Instagram.'
 meals.bar.count=10
 meals.bar.steps[3]='Melt the chocolate gently and spread it over the caramel. Add a tiny pinch of salt. Score into 10 bars while soft, then freeze until firm, about 2 hours. Slice with a warm knife. Refrigerate what you’ll eat within 48 hours and freeze the rest on the day you make them. Thaw single bars in the fridge.'
 meals.bar.source='Adapted from @firsttakehadrian. Ten dates can vary a lot in size, so the estimate uses 140 g in total. Expect a soft base and a firm chocolate snap.'
-const pics={crumble:14,brunch:16,pancake:15,melt:17,soup:13,soup2:13,pesto:12,bar:8}
+const pics={crumble:14,brunch:16,pancake:15,melt:17,soup:13,soup2:13,pesto:12,bar:8,smoothie:18,jacket:19,satay:20,salmon:21,shak:26,ques:27,green:28,gyros:29}
 batch(11,'Sticky gochujang chicken',10,30,'Glossy soy and honey chicken over ginger coconut broth with rice and greens. Two portions for Boxing Day.','Adapted from @georgiamaysalamat. The cooking steps and lighter glaze here are original.',
 'breast325 red0.5 garlic2 ginger15 goch25 honey18 soy15 fishs5 coco0.5 stock0.5 oil8',
 'Thinly slice the onion and grate garlic and ginger. Soften the onion in half the oil. Add ginger, half the garlic and half the gochujang. Stir for 1 minute. Add coconut milk, fish sauce and 150 ml prepared stock. Simmer gently for 8 minutes.|Meanwhile cut chicken into thin strips. Fry in the remaining oil until fully cooked. Mix soy, honey, remaining garlic and gochujang with a splash of water. Pour over the chicken and bubble until glossy and steaming.',
-[['Sticky gochujang chicken & coconut rice bowls',6,'choi240 rice1 lime1 ses12','Simmer halved pak choi in the broth for 3–5 minutes. Heat the rice per pack. Divide between bowls, pour over the broth and add sticky chicken, lime and sesame.']])
+[['Sticky gochujang chicken, coconut broth & rice',6,'choi240 rice1 lime1 ses12','Simmer halved pak choi in the broth for 3–5 minutes. Heat the rice per pack. Divide between bowls, pour over the broth and add sticky chicken, lime and sesame.']])
 batch(17,'Golden gnocchi lasagne',15,48,'A small gnocchi bake for two with a sharp apple slaw. Make it fresh on New Year’s Day.','Adapted from Emily English’s gnocchi lasagne with turkey mince.',
 'turkey250 red0.5 garlic2 carrot75 courgette0.5 mush125 puree12 toms1 stock0.5 rose0.5 gnocchi250 milk200 but10 flour10 cheese25 parm12 oil5 basil5',
 'Heat the oven to 190°C fan. Grate the carrot and courgette, chop the onion and mushrooms finely. Brown mince in oil in a large pan. Add the veg and cook until softened.|Stir in crushed garlic, tomato purée, chopped tomatoes, rosemary and 75 ml stock. Simmer for 15 minutes until thick and the meat is thoroughly cooked. Stir in gnocchi and cook according to the pack. Add basil.|Melt butter in a small pan, stir in the flour for 1 minute, then gradually whisk in milk. Simmer 3–4 minutes, stirring until thickened. Melt in half the cheese.|Put the ragù in a small dish, spoon over the sauce and scatter over the rest of the cheese. Bake for 15–20 minutes until golden and bubbling hot in the centre.',
-[['Baked gnocchi with sharp apple slaw',5,'apple1 cab150 carrot100 vine15 yog60','While the bake is in the oven, shred the cabbage and grate the carrot and apple. Toss with vinegar and yoghurt. Serve the slaw alongside the hot gnocchi.']])
+[['Gnocchi lasagne & apple slaw',5,'apple1 cab150 carrot100 vine15 yog60','While the bake is in the oven, shred the cabbage and grate the carrot and apple. Toss with vinegar and yoghurt. Serve the slaw alongside the hot gnocchi.']])
+// Keep artwork tied to the dish while the dinner batches move between weeks.
+batches[0].nights[1].pic=25
+batches[1].pic=22
+batches[1].nights[1].pic=23
+batches[1].nights[2].pic=24
+batches[2].nights[1].pic=33
+batches[5].nights[1].pic=32
 batches[7].pic=11
+batches[7].nights[1].pic=30
+batches[7].nights[2].pic=31
 batches[8].pic=9
 batches[9].pic=10
 lunches.splice(2,2,'soup','soup2')
@@ -53,7 +62,7 @@ lunches[17]='salmon'
 lunches[16]='pesto'
 lunches[13]='soup'
 lunches[14]='soup2'
-reminders[2]+=' Chill half the soup for lunch tomorrow.'
+reminders[2]='Chill half the pepper soup for lunch tomorrow. If frozen, thaw the chicken in the fridge for Friday.'
 reminders[13]='Save half the pepper soup for lunch tomorrow.'
 const strength={
  press:['Dumbbell floor press','Pecs · triceps · front shoulders','chest triceps shoulders','8–12','dumbbell-floor-press.html','Lie on your back, knees bent. Hold the weights above your chest with wrists straight. Lower for two seconds, elbows angled about 45° from your ribs. Pause as your upper arms touch down and press up.','Try a wall press-up if the dumbbells are too heavy.'],

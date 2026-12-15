@@ -2,15 +2,15 @@
   "name": "Winter Table",
   "short_name": "Winter Table",
   "description": "Christmas meal plan, shopping & home workouts",
-  "start_url": "./planner.html",
+  "start_url": "./planner.html?plan=6",
   "scope": "./",
   "id": "./",
   "display": "standalone",
-  "background_color": "#faf9f4",
-  "theme_color": "#123e32",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "pot.png",
       "type": "image/png",
       "sizes": "512x512"
     }

@@ -1,7 +1,11 @@
 const el=id=>document.getElementById(id)
 const pathIcons={day:'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 2v4m10-4v4M3 10h18m-13 5 3 3 5-5',menu:'M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1zM12 5v16',shop:'M2 10h20l-3 10H5zM6 10l4-7m8 7-4-7M9 14v3m6-3v3',train:'M7 7v10M4 9v6m13-8v10m3-8v6M7 12h10M1 12h3m16 0h3',next:'M9 5l7 7-7 7',prev:'M15 5l-7 7 7 7',close:'M6 6l12 12M6 18 18 6',time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',bowl:'M2 11h20a10 8 0 0 1-20 0Zm6 10h8M8 8q-2-2 0-5m4 5q-2-2 0-5m4 5q-2-2 0-5',star:'M12 2v20M2 12h20M5 5l14 14M19 5 5 19',check:'M4 12l5 5L20 6',play:'M7 4v16l13-8z',copy:'M8 8h12v13H8ZM5 16H3V3h12v2',swap:'M3 7h17l-4-4M21 17H4l4 4',walk:'M13 4a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM5 13l2-4 5-2 4 5h4M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2'}
 const ico=(k,z=20)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${pathIcons[k]}"/></svg>`
-const photo=(n,cl='')=>`<span class="photo ${cl}" aria-hidden="true"><i style="background-image:url('./${n>8?'plates':'food'}.jpg');background-position:${[1,50,99][n%3]}% ${[1,50,99][Math.floor(n%9/3)]}%"></i></span>`
+const sources=['./food.jpg','./plates.jpg','./meals.jpg']
+function photo(n,cl=''){
+ const more=n>=18,idx=more?n-18:n%9,d=more?4:3,coord=x=>(100*(x+.03)/(d-1+.06)).toFixed(3)+'%'
+ return `<span aria-hidden="true" class="photo ${cl}"><i style="background-image:url('${sources[more?2:n>8?1:0]}');background-size:${d*106}% auto;background-position:${coord(idx%d)} ${coord(Math.floor(idx/d))}"></i></span>`
+}
 const pill=(text,action,cl='')=>`<button class="btn ${cl}" onclick="${action}">${text}</button>`
 const ext=(url,label)=>`<a target="_blank" rel="noopener noreferrer" href="${url}">${label}</a>`
 const hint=(s,c='')=>`<div class="tip ${c}">${ico('star',22)}<div>${s}</div></div>`
@@ -35,7 +39,7 @@ const lunchEvent=i=>i===15?guestLunch():i===11?'Boxing Day lunch out':'Included 
 const dinnerTitle=i=>events[i]?.[0]||dinner(i).n.title
 const eventCaption=i=>[12,13].includes(i)?'Evening':'Dinner'
 const dateName=i=>special[i]||fmt(i,{weekday:'long',day:'numeric',month:'short'})
-const navs={day:'Day',menu:'Menu',shop:'Shop',train:'Train'}
+const navs={day:'Plan',menu:'Recipes',shop:'Shop',train:'Train'}
 const shopOf=i=>shops.findIndex(([a,b])=>i>=a&&i<=b)
 let openedOn=todayIndex();let day=today(),tab='day',shop=shopOf(day),filter='all',remaining=false,timerEnd=0
 function dinner(i){
@@ -77,9 +81,9 @@ function nightNums(x){return add(calc(x.b.items,x.b.count),calc(x.n.items,2))}
 function totals(i){let x=dinner(i);return add(...menuOf(i).map(nums),...(x?[nightNums(x)]:[]))}
 function noteFor(i){
  if(i===5&&!state.alt[11])return 'Freeze the chicken breast for Boxing Day on purchase. Check use-by dates and freeze extra bread.'
- if(i===8)return state.treat?'Make the chocolate squares today and freeze any spares.':''
+ if(i===8)return state.treat?'Make the ten Twix-style bars and freeze any spares.':''
  if(i===10)return 'If frozen, thaw tomorrow’s '+(state.alt[11]?'fish':'chicken')+' in a covered dish on the bottom fridge shelf. Allow enough time to defrost fully.'
- if(i===14)return 'Chill half the dhal for tomorrow’s dinner. Make the raita and jackets for tonight only.'
+ if(i===14)return 'Chill half the dhal for tomorrow’s dinner. Warm the naan and make the raita for tonight only.'
  if(i===16)return 'If frozen, defrost the '+(state.alt[17]?'sausages':'turkey mince')+' in the fridge in good time for New Year’s Day.'
  return reminders[i]||''
 }
@@ -114,6 +118,7 @@ function toast(msg){el('note').textContent=msg;clearTimeout(toast.timer);toast.t
 function gotoPage(t,i=day){
  if(el('sheet').open)el('sheet').close()
  if(t==='shop'&&tab!=='shop')shop=shopOf(i)
+ if(t==='menu')filter='all'
  tab=t;day=i
  const url='#'+t+'-'+i
  if(location.hash!==url)history.pushState(null,'',url)
@@ -131,39 +136,49 @@ function route(){
  tab=Object.hasOwn(navs,k)?k:'day'
  day=i!==undefined&&Number.isInteger(+i)&&+i>=0&&+i<21?+i:today()
  if(tab==='shop')shop=shopOf(day)
- draw();window.scrollTo(0,0)
+ if(tab==='menu')filter=i==='saved'?'saved':'all'
+ draw()
+ if(k==='cook'&&dinner(day))cook(day)
+ if(k==='recipe'&&['bar','soup','pesto'].includes(i))recipe(i,({bar:8,soup:2,pesto:4})[i]);window.scrollTo(0,0)
  if(tab==='train'&&i==='videos')allMoves()
 }
 function dateNav(){
- let w=Math.floor(day/7),name=dateName(day)
- return `<div class="topline"><div class="title"><div><div class="kicker">${day===todayIndex()?'Today · ':''}${special[day]?fmt(day,{weekday:'short',day:'numeric',month:'short'}):'Week '+(w+1)+' of 3'}</div><h1>${name}</h1></div><div class="row"><button class="mini" aria-label="Previous week" onclick="gotoPage(tab,day-7)" ${w===0?'disabled':''}>${ico('prev',17)}</button><button class="mini" onclick="gotoPage(tab,today())">${todayIndex()<0||todayIndex()>20?'Start':'Today'}</button><button class="mini" aria-label="Next week" onclick="gotoPage(tab,day+7)" ${w===2?'disabled':''}>${ico('next',17)}</button></div></div>
+ const w=Math.floor(day/7),name=dateName(day)
+ return `<div class="topline"><div class="title"><div><h1>${tab==='train'?'Training':'Meal plan'}</h1><div class="cal-date">${name}${special[day]?' · '+fmt(day):''}${day===todayIndex()?'<strong>Today</strong>':''}</div></div><div class="row">
+ <button class="mini" aria-label="Previous week" onclick="gotoPage(tab,day-7)" ${w===0?'disabled':''}>${ico('prev',17)}</button>
+ <button class="mini" aria-label="Go to today" onclick="gotoPage(tab,today())">Today</button>
+ <button class="mini" aria-label="Next week" onclick="gotoPage(tab,day+7)" ${w===2?'disabled':''}>${ico('next',17)}</button></div></div>
  <div class="week">${Array.from({length:7},(_,n)=>{let i=w*7+n;return `<button class="${i===day?'on ':''}${i===todayIndex()?'now':''}" aria-label="${fmt(i,{weekday:'long',day:'numeric',month:'long'})}" aria-pressed="${i===day}" onclick="gotoPage(tab,${i})"><span>${fmt(i,{weekday:'short'})}</span><strong>${date(i).getUTCDate()}</strong></button>`}).join('')}</div></div>`
 }
 function morningSwitch(i){
- if(i===10)return ''
- return `<div class="morning" role="group" aria-label="Morning plan for ${fmt(i)}">
- ${[true,false].map(fast=>`<button aria-pressed="${isFast(i)===fast}" onclick="setMorning(${i},${fast})">${fast?'Fast until lunch':'Have breakfast'}</button>`).join('')}</div>`
+ if(i===10)return '<span class="count">Christmas brunch</span>'
+ return `<div class="morning" role="group" aria-label="Morning plan for ${fmt(i)}">${[true,false].map(f=>`<button aria-pressed="${isFast(i)===f}" onclick="setMorning(${i},${f})">${f?'Fast until lunch':'Have breakfast'}</button>`).join('')}</div>`
 }
-function smoothieRow(i){
- const glass=`<svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true">
- <path d="M25 20L30 6L39 4" fill="none" stroke="#366851" stroke-width="3" stroke-linecap="round"/>
- <path d="M10 13H36L32 41H14Z" fill="#fff7f7" stroke="#923555" stroke-width="1.8" stroke-linejoin="round"/>
- <path d="M12 19Q18 16 23 19T34 19L31 40H15Z" fill="#9b2952"/>
- <path d="M16 23L18 35" stroke="#ee9ca6" stroke-width="2" stroke-linecap="round"/>
- <circle cx="33" cy="35" r="6" fill="#43466e"/><circle cx="39" cy="39" r="5" fill="#616795"/><circle cx="31" cy="33" r="1.3" fill="#afb7da"/>
- </svg>`
- return `<button class="meal" onclick="recipe('smoothie',${i})"><span class="tile berryglass">${glass}</span><span class="body"><span class="kicker">${smoothieTime(i)}</span><b>${meals.smoothie.title}</b><small>2 min · 2 small glasses</small></span>${ico('next',17)}</button>`
+function dishCard({label,title,pic,time,nutrition,detail,action,button,swap}){
+ const visual=pic!=null?photo(pic):`<span class="occasion">${ico('star',35)}</span>`
+ return `<article class="dish ${action?'':'event'}">
+ ${visual}<div class="dish-content">
+ <div class="dish-meta"><span class="kicker">${label}</span>${time?`<small>${ico('time',14)}${time} min</small>`:''}</div>
+ <h3>${title}</h3>
+ ${detail?`<p class="dish-description">${detail}</p>`:''}
+ ${nutrition?`<div class="dish-stats">≈${Math.round(nutrition[0]/10)*10} kcal <span>${Math.round(nutrition[1])} g protein</span></div>`:''}
+ ${action?`<div class="dish-actions"><button class="btn" onclick="${action}" aria-label="${button} · ${title}">${button}${ico('next',16)}</button>${swap?`<button class="swap-action" aria-label="Swap ${label.toLowerCase()}" onclick="${swap}">${ico('swap',15)}Swap</button>`:''}</div>`:''}
+ </div></article>`
 }
 function mealRow(key,label,i=day){
- const m=meals[key],bowl=label==='Lunch'&&withBowl(i)
- const protein=Math.round(bowl?add(nums(key),nums('bowl'))[1]:nums(key)[1])
- const note=key==='soup'?' · save half the soup':key==='soup2'?' · leftover soup':''
- return `<button class="meal" onclick="recipe('${key}',${i})">${pics[key]!=null?photo(pics[key]):`<span class="tile">${ico(label==='Breakfast'?'star':'bowl',28)}</span>`}<span class="body"><span class="kicker">${label}</span><b>${m.title}</b>${bowl?'<small>+ Banana & nut yoghurt bowl</small>':''}<small>${m.time+(bowl?meals.bowl.time:0)} min · ${protein} g protein${note}</small></span>${ico('next',17)}</button>`
+ const m=meals[key],bowl=label==='Lunch'&&withBowl(i),second=key==='soup2'
+ const note=key==='soup'?'Save half the soup for tomorrow.':second?'Use yesterday’s soup. Make the toasties fresh.':''
+ return dishCard({label,title:m.title,pic:pics[key],time:m.time+(bowl?meals.bowl.time:0),
+ nutrition:bowl?add(nums(key),nums('bowl')):nums(key),
+ detail:[bowl?'+ Banana & nut yoghurt bowl':'',note].filter(Boolean).join(' · '),
+ action:`recipe('${key}',${i})`,button:second?'Finish lunch':'Cook this',swap:second||key==='soup'?'':`swapMenu('${label==='Breakfast'?'b':'l'}',${i})`})
 }
 function dayMeals(i){
  const b=breakfastOf(i),l=lunchOf(i)
- if(i===10)return smoothieRow(i)+outRow('Brunch','Christmas brunch out')
- return morningSwitch(i)+smoothieRow(i)+(b?mealRow(b,'Breakfast',i):'')+(l?mealRow(l,'Lunch',i):outRow('Lunch',lunchEvent(i)))
+ let table=dishCard({label:smoothieTime(i),title:meals.smoothie.title,pic:pics.smoothie,time:2,nutrition:nums('smoothie'),
+ detail:'Two small glasses · one each',action:`recipe('smoothie',${i})`,button:'Make smoothie'})
+ if(i===10)return table+outRow('Brunch','Christmas brunch out')
+ return table+(b?mealRow(b,'Breakfast',i):'')+(l?mealRow(l,'Lunch',i):outRow('Lunch',lunchEvent(i)))
 }
 function smoothieRecipe(i){
  const m=meals.smoothie
@@ -175,30 +190,26 @@ function smoothieRecipe(i){
  <p class="small">The NHS suggests up to 150 ml of juice and smoothies combined each day, with a meal. ${ext('https://www.nhs.uk/live-well/eat-well/5-a-day/portion-sizes/','NHS portions guide')}</p>
  ${pill('Done',"el('sheet').close()")}`,fmt(i)+' · '+smoothieTime(i))
 }
-const outRow=(label,title,note='')=>`<div class="meal"><span class="tile">${ico('star',26)}</span><span class="body"><span class="kicker">${label}</span><b>${title}</b>${note?'<small>'+note+'</small>':''}</span></div>`
+function outRow(label,title,detail=''){
+ return dishCard({label,title,detail})
+}
 function dinnerRow(x,i){
  if(!x)return outRow(eventCaption(i),dinnerTitle(i),i===8?events[i][1]:'')
  const {b,j,n}=x
- const mins=j?n.time:b.time,protein=Math.round(nightNums(x)[1])
- return `<button class="meal" onclick="cook(${i})">${photo(b.pic)}<span class="body"><span class="kicker">Dinner</span><b>${n.title}</b><small>${mins} min · ${protein} g protein</small></span>${ico('next',17)}</button>`
-}
-function hero(x){
- if(!x)return `<div class="hero out"><span class="tag">${ico('star',18)} ${special[day]||fmt(day)}</span><div><h2>${dinnerTitle(day)}</h2>${day===8?'<p>Side to be decided</p>':''}</div></div>`
- const {b,j,n}=x
- return `<button class="hero" onclick="cook(${day})">${photo(b.pic)}<span class="tag">${ico('bowl',18)} ${j?'Night '+(j+1)+' of '+b.nights.length:b.count===2?'Dinner for two':'Cook for '+b.nights.length+' nights'}</span><div><div class="row">${ico('time',17)} ${j?n.time:b.time} min${!j?' · '+b.prep+' min prep':''} · ${j?'Finish for two':'Makes '+b.count}</div><h2>${n.title}</h2><span class="btn hot" style="width:fit-content">${j?'Finish dinner':b.count===2?'Cook dinner':'Cook the batch'}</span></div></button>`
+ return dishCard({label:'Dinner',title:n.title,pic:n.pic??b.pic,time:j?n.time:b.time,nutrition:nightNums(x),
+ detail:j?'Night '+(j+1)+' of '+b.nights.length+' · from '+fmt(b.start):b.count===2?'Dinner for two':`Cook ${b.count} portions · ${b.nights.length} nights`,
+ action:`cook(${i})`,button:j?'Finish dinner':'Cook this'})
 }
 function dayView(){
  const x=dinner(day),s=workouts[day],w=sessions[s]
- return dateNav()+`<div class="grid"><div class="stack">${hero(x)}${x?`<div class="small">${x.j?'Using the '+fmt(x.b.start)+' batch. ':''}${x.j?x.n.how.split('. ')[0]+'.':x.b.desc}</div>`:''}
- ${noteFor(day)?hint(`<b>${[3,19].includes(day)?'Freezer reminder':'Kitchen note'}</b>${noteFor(day)}`):''}
- <button class="traincard" onclick="gotoPage('train')"><span class="tile">${ico(s==='W'?'walk':s==='X'?'star':'train',32)}</span><span><small>${state.tick['work'+day]?'Completed':w[1]?w[1]+' min · Today’s training':'Recovery'}</small><h3>${w[0]}</h3></span><span class="right">${ico('next')}</span></button>
- </div><div class="stack">
- <section class="card"><div class="spread"><h2>On the table</h2><small>2 adults</small></div>
- ${dayMeals(day)}
- ${dinnerRow(x,day)}</section>
+ return dateNav()+`<section class="table-section">
+ <div class="spread table-head"><div class="row"><h2>On the table</h2><small class="count">2 adults</small></div>${morningSwitch(day)}</div>
+ <div class="dish-list ${breakfastOf(day)?'four':''}">${dayMeals(day)}${dinnerRow(x,day)}</div></section>
+ <div class="below-menu">
+ ${noteFor(day)?hint(`<b>${[1,19].includes(day)?'Freezer reminder':'Kitchen note'}</b>${noteFor(day)}`):''}
+ <button class="traincard" onclick="gotoPage('train')"><span class="tile">${ico(s==='W'?'walk':s==='X'?'star':'train',28)}</span><span><small>${state.tick['work'+day]?'Completed':w[1]?w[1]+' min · Training':'Recovery'}</small><h3>${w[0]}</h3></span><span class="right">${ico('next')}</span></button></div>
  ${day===10?'':metrics(totals(day),'Per adult · '+(!x?'excludes evening plans':!lunchOf(day)?'excludes lunch':isFast(day)?'smoothie, lunch & dinner':'smoothie & three meals'))}
- <div class="actions">${pill(ico('shop')+'Shopping list',"gotoPage('shop')")}${pill(ico('menu')+'All dinners',"gotoPage('menu')",'line')}</div>
- </div></div>`
+ <div class="actions home-actions">${pill(ico('shop')+'Shopping list',"gotoPage('shop')")}${pill(ico('menu')+'All dinners',"gotoPage('menu')",'line')}${pill(ico('star')+'Saved recipes',"location.hash='menu-saved'",'line')}${pill(ico('train')+'Exercise library',"location.hash='train-videos'",'line')}</div>`
 }
 function popup(title,body,kicker='Kitchen notes'){
  el('paper').innerHTML=`<div class="cap"><div class="kicker">${kicker}</div><button aria-label="Close" class="mini" onclick="el('sheet').close()">${ico('close')}</button></div><h2 id="heading">${title}</h2>${body}`
@@ -228,14 +239,14 @@ function swapMenu(t,i){
  popup('Choose a '+(t==='b'?'breakfast':'lunch'),`<p class="small">Shopping quantities update automatically. Check any changed items again.</p>`+[...new Set(choices)].filter(k=>!['-','soup','soup2'].includes(k)).map(k=>`<button class="meal" onclick="changeMeal('${t}',${i},'${k}')"><span class="body"><b>${meals[k].title}</b><small>${meals[k].time+(t==='l'&&withBowl(i)?2:0)} min · ${Math.round(nums(k)[2]+(t==='l'&&withBowl(i)?nums('bowl')[2]:0))} g fibre</small></span>${ico('swap')}</button>`).join(''),fmt(i))
 }
 function changeMeal(t,i,k){state.swap[t+i]=k;save();draw();recipe(k,i)}
-function cook(i){
- const x=dinner(i),{b,j,n}=x
+function cook(i,preview){
+ const x=preview?{b:preview,j:0,n:preview.nights[0]}:dinner(i),{b,j,n}=x
  const count=b.nights.length
  const meta=`${fmt(i)} · ${j?n.time:b.time} min · ${j?'Finish for 2':'Cook '+b.count}`
  const next=b.nights.map((a,h)=>`<button class="night" onclick="cook(${b.start+h})"><small>${fmt(b.start+h)}</small><span>${a.title}</span>${j===h?ico('check'):ico('next',16)}</button>`).join('')
  const method=`<h3>Make the base</h3>${steps(b.steps)}`
  const future=j===0&&count>1?`<h3>Save for later</h3>${hint('Cool in shallow tubs and chill within two hours. Refrigerate two portions for '+fmt(i+1)+'. '+(count===3?'Freeze two today for '+fmt(i+2)+'. Thaw in the fridge the night before.':''),'green')}`:''
- popup(n.title,`${photo(b.pic,'cover')}<p class="small">${statLine(nightNums(x))} per adult</p><p class="space">${j?`Use two ${j===2?'fully thawed':'chilled'} portions from ${fmt(b.start)}. ${j===2?'If still frozen, allow time to defrost fully in the fridge.':''}`:b.desc}</p>
+ popup(n.title,`${photo(n.pic??b.pic,'cover')}<p class="small">${statLine(nightNums(x))} per adult</p><p class="space">${j?`Use two ${j===2?'fully thawed':'chilled'} portions from ${fmt(b.start)}. ${j===2?'If still frozen, allow time to defrost fully in the fridge.':''}`:b.desc}</p>
  ${j?pill('See original batch',`cook(${b.start})`,'tint'):`<h3>${count===1?'Ingredients':'Batch ingredients'} · ${b.count} portions</h3>${list(b.items,'base'+b.pic)}`}
  <h3>Add tonight · 2 portions</h3>${list(n.items,'side'+b.pic+'_'+i)}
  ${j?'':method}<h3>${j?'Finish tonight':'To serve tonight'}</h3><p>${n.how}</p>${future}
@@ -243,12 +254,25 @@ function cook(i){
  ${pill('View this day',`gotoPage('day',${i})`)}`,meta)
 }
 function switchBatch(i){state.alt[i]=!state.alt[i];save();draw();toast('Menu and shopping updated')}
+function savedRecipes(){
+ const options=[
+  ['soup',13,'Red pepper & chickpea soup with honey-feta cottage cheese toasties','17–18 and 28–29 Dec · lunch','@emthenutritionist','One pot of soup serves four. Make the toasties fresh each day.',`recipe('soup',2)`],
+  ['pesto',12,'Creamy red pepper & sun-dried tomato pasta','19, 27 and 31 Dec · lunch','@emthenutritionist','Silken tofu makes the sauce creamy. Finish with fresh basil and parmesan.',`recipe('pesto',4)`],
+  ['bar',8,'Vegan Twix-style chocolate caramel bars','23 Dec · Christmas treat','@firsttakehadrian','Ten freezer bars with a chickpea base, date and cannellini caramel and dark chocolate.',`recipe('bar',8)`],
+  [11,9,'Sticky gochujang chicken, coconut broth & rice','26 Dec · dinner','@georgiamaysalamat','Two portions with a lighter honey glaze, pak choi and brown rice.',`cook(11,batches[8])`],
+  [17,10,'Gnocchi lasagne','1 Jan · dinner','@emthenutritionist','For two with turkey mince, cheesy béchamel and a sharp apple slaw.',`cook(17,batches[9])`]
+ ]
+ return '<div class="saved-grid">'+options.map(([k,pic,title,d,author,desc,action])=>{
+ const alt=typeof k==='number'&&state.alt[k]
+ return `<article class="card">${photo(pic,'cover')}<div class="kicker">${d}</div><h2>${title}</h2><small>Adapted from ${author}</small><p class="space">${desc}</p>${pill('Open recipe '+ico('next',16),action)}${alt?`<p class="small part">An alternative dinner is currently selected.</p>${pill('Use this dinner',`switchBatch(${k})`,'line')}`:k==='bar'?setting('treat','Include in the Christmas shop'):''}</article>`
+ }).join('')+'</div>'
+}
 function menuPage(){
- return `<div class="title"><div><div class="kicker">15 December – 4 January</div><h1>Dinner plans</h1></div></div><p>15 recipe nights for two, plus six evenings planned separately.</p>
- <div class="pills">${['all','week','treat'].map((k,i)=>`<button class="${k===filter?'on':''}" onclick="filter='${k}';draw()">${['All dinners','Daily menus','Christmas treat'][i]}</button>`).join('')}</div>
- ${filter==='treat'?`<div class="card narrow">${photo(8,'cover')}<h2>Chocolate caramel squares</h2><p>Ten freezer bars with banana, dates, chickpeas and a dark chocolate lid. Make them on 23 December.</p><p class="small">${statLine(nums('bar'))} per bar · estimate</p><div class="space">${pill('Open recipe',"recipe('bar',8)")}</div>${setting('treat','Include in the Christmas shop')}</div>`:
+ return `<div class="title"><div><div class="kicker">15 December – 4 January</div><h1>Recipes</h1></div></div><p>15 home dinners for two, six special evenings and five saved recipes.</p>
+ <div class="pills">${['all','week','saved'].map((k,i)=>`<button class="${k===filter?'on':''}" onclick="filter='${k}';draw()">${['All dinners','Daily menus','Saved recipes'][i]}</button>`).join('')}</div>
+ ${filter==='saved'?savedRecipes():
  filter==='week'?`<div class="card narrow">${Array.from({length:21},(_,i)=>`<button class="meal" onclick="gotoPage('day',${i})"><span class="body"><span class="kicker">${fmt(i,{weekday:'short',month:'short',day:'numeric'})}</span><b>${dinnerTitle(i)}</b><small>${morningText(i)}</small><small>${lunchOf(i)?meals[lunchOf(i)].title+(withBowl(i)?' + yoghurt bowl':''):lunchEvent(i)}</small></span>${ico('next')}</button>`).join('')}</div>`:
- `<div class="collection"><article class="card"><h2>Special evenings</h2><p class="small space">These dates are outside the recipe shopping lists.</p>${Object.keys(events).map(Number).map(i=>`<button class="night" onclick="gotoPage('day',${i})"><small>${fmt(i)}</small><span>${dinnerTitle(i)}${i===8?' · side to decide':''}</span>${ico('next',16)}</button>`).join('')}</article>${batches.slice(0,8).map(({start})=>{let b=dinner(start).b
+ `<div class="collection"><article class="card"><h2>Special evenings</h2><p class="small space">These dates are outside the recipe shopping lists.</p>${Object.keys(events).map(Number).map(i=>`<button class="night" onclick="gotoPage('day',${i})"><small>${fmt(i)}</small><span>${dinnerTitle(i)}${i===8?' · side to decide':''}</span>${ico('next',16)}</button>`).join('')}</article>${batches.slice(0,8).sort((a,b)=>a.start-b.start).map(({start})=>{let b=dinner(start).b
  return `<article class="card">${photo(b.pic,'cover')}<div class="kicker">${b.prep} min prep · ${b.time} min total · ${b.count} portions</div><h2>${b.title}</h2><p class="small space">${b.desc}</p>${b.nights.map((q,j)=>`<button class="night" onclick="cook(${start+j})"><small>${fmt(start+j)}</small><span>${q.title}</span>${ico('next',16)}</button>`).join('')}${[11,17].includes(start)?`<div class="part">${pill(ico('swap',17)+'Swap to '+(start===11?(state.alt[start]?'sticky chicken':'Thai fish curry'):(state.alt[start]?'gnocchi lasagne':'sausage lasagne')),`switchBatch(${start})`,'tint')}</div>`:''}</article>`}).join('')}</div>`}`
 }
 function setting(key,name){return `<label class="step"><input type="checkbox" ${state[key]?'checked':''} onchange="state['${key}']=this.checked;save();draw()"><span>${name}</span></label>`}
@@ -265,7 +289,7 @@ function separatePlans(j){
 function shopPage(){
  const items=shopItems(),picked=items.filter(v=>state.tick[v.key]).length,a=shops[shop]
  const tip=shop===1&&!state.alt[11]?'Buy ahead of Christmas. Freeze the chicken for Boxing Day now. Check dates on dairy, tofu and vegetables. Freeze spare bread.':shop===2&&!state.alt[17]?'Check the turkey use-by date for 1 January. Freeze it on purchase if needed.':a[3]
- const dinners=batches.slice(0,8).filter(b=>b.start>=a[0]&&b.start<=a[1]).map(b=>dinner(b.start).b)
+ const dinners=batches.slice(0,8).sort((a,b)=>a.start-b.start).filter(b=>b.start>=a[0]&&b.start<=a[1]).map(b=>dinner(b.start).b)
  const amount=calc(basket(shop))[3]
  return `<div class="title"><div><div class="kicker">Four shops · 2 adults</div><h1>Shopping list</h1></div>${pill(ico('copy',16)+'Copy','copyShop()','line')}</div>
  <div class="pills shoprange">${shops.map((v,i)=>`<button onclick="shop=${i};draw()" class="${shop===i?'on':''}">${v[2]}</button>`).join('')}</div>
@@ -292,16 +316,16 @@ async function copyShop(){
 }
 function mapMuscles(keys){
  const active=keys.split(' ')
- const muscle=(k,d)=>`<path d="${d}" fill="${active.includes(k)?'#d95428':'#c1cec4'}" stroke="#f9f8ef" stroke-width="1.1"/>`
+ const muscle=(k,d)=>`<path d="${d}" fill="${active.includes(k)?'#2945c4':'#c4cbd6'}" stroke="#ffffff" stroke-width="1.1"/>`
  const shape='M50 29L57 29L58 36Q63 39 73 41Q81 43 82 55L87 81L95 110L91 121L86 115L84 105L73 82L69 66L64 85L68 106Q74 118 67 150L66 160Q69 175 62 192L63 200L69 205L55 205L53 193L51 163L50 157L50 128Z'
- const side=rear=>`<path d="${shape}" stroke="#9aafa1" stroke-width=".8" fill="#dce4dc"/>
+ const side=rear=>`<path d="${shape}" stroke="#95a1b5" stroke-width=".8" fill="#e2e7f2"/>
  ${muscle('shoulders','M67 40Q81 40 82 56L74 54L70 48Z')}
  ${muscle(rear?'triceps':'biceps','M74 54L82 57L86 79L78 76Q71 68 74 54Z')}
  ${muscle('forearms','M78 78L86 80L94 108L87 105Z')}
  ${rear?muscle('back','M51 33L57 34L68 41L73 56L65 78L63 93L51 88Z')+muscle('glutes','M51 92Q63 88 68 103L70 118Q55 126 51 117Z')+muscle('ham','M51 122Q59 126 69 120L66 147L62 156L54 149Z'):muscle('chest','M51 45Q64 39 71 50L71 61Q61 70 51 64Z')+muscle('core','M51 67L65 68L63 88L65 98L51 110Z')+muscle('quads','M51 114L65 102Q74 119 66 145L61 154L54 146Z')}
  ${muscle('calf','M53 162L65 160Q68 173 61 188L56 181Z')}`
- const figure=(rear,x)=>`<g transform="translate(${x} 0)"><ellipse cx="50" cy="18" rx="12" ry="15" fill="#c3d0c7"/>${side(rear)}<g transform="translate(100 0) scale(-1 1)">${side(rear)}</g><text x="50" y="225" text-anchor="middle" font-size="13" fill="#37564a">${rear?'Back':'Front'}</text></g>`
- return `<div class="anatomy"><svg viewBox="0 0 235 232" role="img" aria-label="Approximate muscle areas, highlighted in orange">${figure(false,6)}${figure(true,129)}</svg></div>`
+ const figure=(rear,x)=>`<g transform="translate(${x} 0)"><ellipse cx="50" cy="18" rx="12" ry="15" fill="#c4cbd6"/>${side(rear)}<g transform="translate(100 0) scale(-1 1)">${side(rear)}</g><text x="50" y="225" text-anchor="middle" font-size="13" fill="#3c4554">${rear?'Back':'Front'}</text></g>`
+ return `<div class="anatomy"><svg viewBox="0 0 235 232" role="img" aria-label="Approximate muscle areas, highlighted in blue">${figure(false,6)}${figure(true,129)}</svg></div>`
 }
 function sessionSet(i){return ['A','B'].includes(workouts[i])?2:1}
 const setId=(i,k,j)=>'set'+i+k+j
@@ -373,14 +397,14 @@ function nutrition(){
 }
 function info(){
  popup('Winter Table',`<p>15 December 2026 – 4 January 2027 · Two adults</p>
- <p>Choose a day or browse Menu for every dinner. Breakfast and most lunch recipes have a swap button. The pepper soup makes four portions across consecutive days, so those lunches stay together.</p>
+ <p>Tap Recipes for all dinners and the five saved Instagram dishes. Tap Train for daily workouts, form videos and muscle guides. Breakfast and most lunch recipes have a swap button. The pepper soup makes four portions across consecutive days, so those lunches stay together.</p>
  <h3>Morning routine</h3><p>Alternate fasting until lunch and having breakfast. Use the switch above the smoothie to change just one date for both adults. This updates the meals, estimates and shopping on this device. Christmas brunch stays as planned.</p><p>On mornings without breakfast, have the smoothie with lunch. A banana and nut yoghurt bowl is part of that lunch at home. Tap the smoothie for mixing instructions.</p>
  <h3>On your iPhone</h3><p>In Safari, tap Share, then Add to Home Screen. Switch on Open as Web App and tap Add. Open from the new icon before you start ticking items. Changes are stored in this browser on this device only.</p>
- <h3>Shopping options</h3>${setting('treat','Include chocolate squares on 23 Dec')}
+ <h3>Shopping options</h3>${setting('treat','Include Twix-style bars on 23 Dec')}
  ${pill('Portions & nutrition','nutrition()','line')}${safety}
  <h3>Recipe shelf</h3><p>Original adaptations inspired by Emily English’s <i>So Good</i>, Dr Rupy Aujla’s <i>Healthy High Protein</i>, <i>BOSH! More Plants</i>, Tim Spector’s <i>The Food for Life Cookbook</i> and selected recipes from @emthenutritionist, @georgiamaysalamat and @firsttakehadrian.</p>
  <ul class="part"><li>${ext('https://www.youtube.com/watch?v=T12q_Jo5KxQ','Emily English’s meatball recipe')}</li><li>${ext('https://zoe.com/learn/recipe-peanut-and-sweet-potato-stew','ZOE peanut stew')}</li><li>${ext('https://zoe.com/learn/recipe-greens-and-beans-soup','ZOE greens and beans soup')}</li><li>${ext('https://www.concept2.com/rowerg-start','Concept2 rowing tutorial')}</li><li>${ext('https://anatobase.com/en/pages/product-video','AnatoBase video library')} · separate access may be needed</li></ul>
- <p class="small">Dish images are illustrations of the base recipes. Second and third nights may look different. Check ingredient labels for allergies, especially peanuts, nuts, sesame, milk, soya, fish, egg, gluten and mustard.</p>`)
+ <p class="small">The dish pictures are AI illustrations. Second and third nights may look different. Check ingredient labels for allergies, especially peanuts, nuts, sesame, milk, soya, fish, egg, gluten and mustard.</p>`)
 }
 function draw(){
  el('nav').innerHTML=Object.entries(navs).map(([k,v])=>`<button class="${tab===k?'on':''}" ${tab===k?'aria-current="page"':''} onclick="gotoPage('${k}')">${ico(k,22)}${v}</button>`).join('')

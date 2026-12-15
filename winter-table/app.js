@@ -6,8 +6,11 @@ const pill=(text,action,cl='')=>`<button class="btn ${cl}" onclick="${action}">$
 const ext=(url,label)=>`<a target="_blank" rel="noopener noreferrer" href="${url}">${label}</a>`
 const hint=(s,c='')=>`<div class="tip ${c}">${ico('star',22)}<div>${s}</div></div>`
 const setKey='winterTable.2026.v1'
-let state={tick:{},swap:{},alt:{},treat:true,snacks:true}
-try{Object.assign(state,JSON.parse(localStorage.getItem(setKey)||'{}'))}catch{}
+let state={tick:{},swap:{},alt:{},treat:true}
+try{
+ const saved=JSON.parse(localStorage.getItem(setKey)||'{}')
+ for(const key of Object.keys(state))if(saved[key]!=null)state[key]=saved[key]
+}catch{}
 function save(){try{localStorage.setItem(setKey,JSON.stringify(state))}catch{toast('Storage unavailable. Changes last this visit only.')}}
 const date=i=>new Date(Date.UTC(2026,11,15+i,12))
 const fmt=(i,opts={day:'numeric',month:'short'})=>date(i).toLocaleDateString('en-GB',{timeZone:'UTC',...opts})
@@ -28,7 +31,6 @@ function dinner(i){
 function menuOf(i){
  if(i===10)return []
  const a=[state.swap['b'+i]||breakfasts[i],state.swap['l'+i]||lunches[i]]
- if(state.snacks&&i!==9&&i!==11)a.push(['snack','snack2','snack3'][i%3])
  return a.filter(k=>k!=='-')
 }
 function nums(k){let m=meals[k]
@@ -102,6 +104,12 @@ function mealRow(key,label,i=day){
  return `<button class="meal" onclick="recipe('${key}',${i})">${pics[key]!=null?photo(pics[key]):`<span class="tile">${ico(label==='Breakfast'?'star':'bowl',28)}</span>`}<span class="body"><span class="kicker">${label}</span><b>${m.title}</b><small>${m.time} min${key==='bar'?' + freezing · 10 bars':key==='soup'?' · save half the soup':key==='soup2'?' · leftover soup':' · '+Math.round(nums(key)[1])+' g protein'}</small></span>${ico('next',17)}</button>`
 }
 const outRow=(label,title)=>`<div class="meal"><span class="tile">${ico('star',26)}</span><span class="body"><span class="kicker">${label}</span><b>${title}</b><small>Nothing to buy</small></span></div>`
+function dinnerRow(x,i){
+ if(!x)return outRow('Dinner',i===9?'Chinese takeaway':'Christmas dinner out')
+ const {b,j,n}=x
+ const mins=j?n.time:b.time,protein=Math.round(nightNums(x)[1])
+ return `<button class="meal" onclick="cook(${i})">${photo(b.pic)}<span class="body"><span class="kicker">Dinner</span><b>${n.title}</b><small>${mins} min · ${protein} g protein</small></span>${ico('next',17)}</button>`
+}
 function hero(x){
  if(!x)return `<div class="hero out"><span class="tag">${ico('star',18)} ${special[day]}</span><div><h2>${day===9?'Chinese takeaway':'Christmas dinner out'}</h2><p>${day===9?'Evening off from cooking.':'Brunch and dinner are taken care of.'}</p></div></div>`
  const {b,j,n}=x
@@ -115,8 +123,8 @@ function dayView(){
  </div><div class="stack">
  <section class="card"><div class="spread"><h2>On the table</h2><small>2 adults</small></div>
  ${day===10?outRow('Brunch','Christmas brunch out'):mealRow(a[0],'Breakfast')+(day===11?outRow('Lunch','Boxing Day lunch out'):mealRow(a[1],'Lunch'))}
- ${a[2]?mealRow(a[2],'Optional snack'):''}${day===8&&state.treat?mealRow('bar','Christmas treat'):''}</section>
- ${a.length?metrics(totals(day),`Per adult · ${[9,11].includes(day)?'home meals only':state.snacks?'includes snack':'main meals only'} · excludes treats`):''}
+ ${dinnerRow(x,day)}</section>
+ ${a.length?metrics(totals(day),`Per adult · ${[9,11].includes(day)?'home meals only':'breakfast, lunch & dinner'}`):''}
  <div class="actions">${pill(ico('shop')+'Shopping list',"gotoPage('shop')")}${pill(ico('menu')+'All dinners',"gotoPage('menu')",'line')}</div>
  </div></div>`
 }
@@ -131,7 +139,7 @@ const safety=`<details><summary>Chilling, freezing & reheating</summary><p>Separ
 function recipe(k,i){
  let m=meals[k],isBar=k==='bar',soup=k==='soup',second=k==='soup2'
  const type=breakfasts.includes(k)?'b':'l'
- const change=!isBar&&!soup&&!second&&!k.startsWith('snack')
+ const change=!isBar&&!soup&&!second
  popup(m.title,`${pics[k]!=null?photo(pics[k],'cover'):''}<p class="small">${statLine(nums(k))} per ${isBar?'bar':'adult'}</p>
  ${change?`<div class="space">${pill('Swap '+(type==='b'?'breakfast':'lunch')+' '+ico('swap',16),`swapMenu('${type}',${i})`,'line')}</div>`:''}
  ${isBar?hint('Make on 23 Dec. A soft bean and date filling under dark chocolate. Rice cakes lose their crunch in the fridge, so keep the spare bars frozen.'):''}
@@ -184,7 +192,7 @@ function shopPage(){
  <p class="space">${tip}</p><div class="small">${dinners.map(b=>b.title).join(' · ')}</div>
  <details><summary>About £${Math.round(amount/100)} of food used · options</summary><p>Illustrative UK ingredient costs at rough own-brand prices, rounded for this shop. These are planning estimates. Whole packs can cost more at checkout. Reuse the previous shop’s leftover cupboard ingredients.</p>
  <p>Amounts cover home meals only. Drain standard 400 g bean tins (about 240 g drained). Tinned tomatoes and coconut milk use standard 400 g or 400 ml tins. Weights for pasta, oats and lentils are dry. Buy the next pack size up where needed.</p>
- ${setting('snacks','Include optional snacks in all shops')}${setting('treat','Include 10 bars in the 20 Dec shop')}</details>
+ ${setting('treat','Include 10 bars in the 20 Dec shop')}</details>
  </div>
  <div class="spread space"><button class="mini" onclick="remaining=!remaining;draw()">${remaining?'Show everything':'Hide ticked items'}</button><button class="under small" onclick="resetShop()">Reset this list</button></div>
  <div class="collection">${groups.map((name,g)=>{
@@ -275,7 +283,7 @@ function tickClock(){let btn=el('clock');if(btn){let n=Math.ceil((timerEnd-Date.
 setInterval(tickClock,400)
 function nutrition(){
  popup('Feeling satisfied',`<p>Use steady weight through Christmas as a perfectly good outcome. Start with a serving, eat slowly and pause before seconds. If you are hungry after training, add more food. There is no need to skip meals around a celebration.</p>
- <h3>Fibre & protein</h3><p>The UK adult fibre guideline is 30 g a day. These meals can exceed it. If beans and wholegrains are a jump for you, start with smaller portions of beans, build up slowly and drink regularly. A little more rice or potato can take their place.</p><p>On most days aim for plenty of veg, a protein food and a filling starchy side. The optional snack is included in the figures when enabled. Adjust portions to each person.</p>
+ <h3>Fibre & protein</h3><p>The UK adult fibre guideline is 30 g a day. These meals can exceed it. If beans and wholegrains are a jump for you, start with smaller portions of beans, build up slowly and drink regularly. A little more rice or potato can take their place.</p><p>On most days aim for plenty of veg, a protein food and a filling starchy side. Adjust portions to each person.</p>
  <h3>Chest, arms & waist</h3><p>Presses work the chest and triceps, while rows and curls train the back and biceps. Abdominal work builds strength. It cannot selectively burn fat around the waist. Changes in overall body fat happen over time.</p>
  <h3>Reading the figures</h3><p>Numbers are rough estimates per adult using typical ingredient values, divided between equal portions. Brands, drained weights, fruit size and cooking losses vary. These are menu totals, not a prescribed calorie target. Drinks, extras, treats and meals out are excluded.</p>
  <h3>Further reading</h3><ul><li>${ext('https://www.nhs.uk/live-well/eat-well/digestive-health/how-to-get-more-fibre-into-your-diet/','NHS fibre guide')}</li><li>${ext('https://www.nhs.uk/better-health/lose-weight/healthy-eating-when-trying-to-lose-weight/','NHS portion guidance')}</li><li>${ext('https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/','NHS activity guidelines')}</li><li>${ext('https://www.mayoclinic.org/healthy-lifestyle/mens-health/in-depth/belly-fat/art-20045685','Mayo Clinic on waist size')}</li></ul>`,'Food & movement')
@@ -284,7 +292,7 @@ function info(){
  popup('Winter Table',`<p>15 December 2026 – 4 January 2027 · Two adults</p>
  <p>Choose a day or browse Menu for every dinner. Breakfast and most lunch recipes have a swap button. The pepper soup makes four portions across consecutive days, so those lunches stay together.</p>
  <h3>On your iPhone</h3><p>In Safari, tap Share, then Add to Home Screen. Switch on Open as Web App and tap Add. Open from the new icon before you start ticking items. Changes are stored in this browser on this device only.</p>
- <h3>Shopping options</h3>${setting('snacks','Include optional snacks')}${setting('treat','Include chocolate squares on 23 Dec')}
+ <h3>Shopping options</h3>${setting('treat','Include chocolate squares on 23 Dec')}
  ${pill('Portions & nutrition','nutrition()','line')}${safety}
  <h3>Recipe shelf</h3><p>Original adaptations inspired by Emily English’s <i>So Good</i>, Dr Rupy Aujla’s <i>Healthy High Protein</i>, <i>BOSH! More Plants</i>, Tim Spector’s <i>The Food for Life Cookbook</i> and selected recipes from @emthenutritionist, @georgiamaysalamat and @firsttakehadrian.</p>
  <ul class="part"><li>${ext('https://www.youtube.com/watch?v=T12q_Jo5KxQ','Emily English’s meatball recipe')}</li><li>${ext('https://zoe.com/learn/recipe-peanut-and-sweet-potato-stew','ZOE peanut stew')}</li><li>${ext('https://zoe.com/learn/recipe-greens-and-beans-soup','ZOE greens and beans soup')}</li><li>${ext('https://www.concept2.com/rowerg-start','Concept2 rowing tutorial')}</li><li>${ext('https://anatobase.com/en/pages/product-video','AnatoBase video library')} · separate access may be needed</li></ul>

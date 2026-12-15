@@ -6,7 +6,7 @@ const pill=(text,action,cl='')=>`<button class="btn ${cl}" onclick="${action}">$
 const ext=(url,label)=>`<a target="_blank" rel="noopener noreferrer" href="${url}">${label}</a>`
 const hint=(s,c='')=>`<div class="tip ${c}">${ico('star',22)}<div>${s}</div></div>`
 const setKey='winterTable.2026.v1'
-let state={tick:{},swap:{},alt:{},treat:true,morning:{}}
+let state={tick:{},swap:{},alt:{},treat:true,morning:{},guests:''}
 try{
  const saved=JSON.parse(localStorage.getItem(setKey)||'{}')
  for(const key of Object.keys(state))if(saved[key]!=null)state[key]=saved[key]
@@ -17,6 +17,23 @@ const fmt=(i,opts={day:'numeric',month:'short'})=>date(i).toLocaleDateString('en
 const todayIndex=()=>Math.floor((Date.now()-Date.UTC(2026,11,15))/86400000)
 const today=()=>todayIndex()<0||todayIndex()>20?0:todayIndex()
 const special={9:'Christmas Eve',10:'Christmas Day',11:'Boxing Day',16:'New Year’s Eve',17:'New Year’s Day'}
+const events={
+ 8:['Lobster','Side to be decided'],
+ 9:['Chinese takeaway','Christmas Eve'],
+ 10:['Christmas dinner out','Brunch and dinner out'],
+ 12:['Desserts evening',''],
+ 13:['Cheese and wine evening',''],
+ 16:['Sushi and champagne','New Year’s Eve']
+}
+if(state.alt[17]===undefined&&state.alt[16]!==undefined)state.alt[17]=state.alt[16]
+const guestDefault='Guests'
+function guestLunch(){
+ const names=typeof state.guests==='string'&&/^[A-Za-z ]{1,55}$/.test(state.guests)?state.guests:guestDefault
+ return names+' for lunch'
+}
+const lunchEvent=i=>i===15?guestLunch():i===11?'Boxing Day lunch out':'Included in brunch'
+const dinnerTitle=i=>events[i]?.[0]||dinner(i).n.title
+const eventCaption=i=>[12,13].includes(i)?'Evening':'Dinner'
 const dateName=i=>special[i]||fmt(i,{weekday:'long',day:'numeric',month:'short'})
 const navs={day:'Day',menu:'Menu',shop:'Shop',train:'Train'}
 const shopOf=i=>shops.findIndex(([a,b])=>i>=a&&i<=b)
@@ -24,7 +41,7 @@ let openedOn=todayIndex();let day=today(),tab='day',shop=shopOf(day),filter='all
 function dinner(i){
  const a=batches.slice(0,8).find(b=>i>=b.start&&i<b.start+b.nights.length)
  if(!a)return null
- const b=a.start===11&&!state.alt[11]?batches[8]:a.start===16&&!state.alt[16]?batches[9]:a
+ const b=a.start===11&&!state.alt[11]?batches[8]:a.start===17&&!state.alt[17]?batches[9]:a
  const j=i-b.start,n=b.nights[j]
  return {b,j,n}
 }
@@ -36,7 +53,7 @@ const breakfastOf=i=>{
  const chosen=state.swap['b'+i]
  return morningChoices.includes(chosen)?chosen:morningChoices[Math.floor(i/2)%2]
 }
-const lunchOf=i=>i===10||i===11?null:(state.swap['l'+i]||lunches[i])
+const lunchOf=i=>[10,11,15].includes(i)?null:(state.swap['l'+i]||lunches[i])
 const withBowl=i=>isFast(i)&&!!lunchOf(i)
 const smoothieTime=i=>i===10?'With brunch':isFast(i)?'With lunch':'With breakfast'
 function menuOf(i){
@@ -59,13 +76,11 @@ function add(...a){return a.reduce((t,b)=>t.map((x,i)=>x+b[i]),[0,0,0,0])}
 function nightNums(x){return add(calc(x.b.items,x.b.count),calc(x.n.items,2))}
 function totals(i){let x=dinner(i);return add(...menuOf(i).map(nums),...(x?[nightNums(x)]:[]))}
 function noteFor(i){
- if(i===9)return 'Chinese takeaway tonight. No dinner ingredients needed.'
- if(!state.alt[11]&&i===10)return 'Brunch and dinner out. If the chicken for tomorrow is frozen, thaw it covered on the bottom shelf of the fridge, allowing enough time.'
- if(!state.alt[11]&&i===11)return 'Chill half the chicken and broth promptly. Heat fresh rice for each meal.'
- if(!state.alt[11]&&i===12)return 'Reheat the second half of the chicken and broth with broccoli and peas. Heat fresh rice.'
- if(!state.alt[16]&&i===13)return 'Freeze two portions of dhal today. Save half the soup for tomorrow. Check the turkey mince date for New Year’s Eve and freeze on purchase if needed.'
- if(i===15)return state.alt[16]?'Thaw the sausages in the fridge overnight if frozen.':'Thaw the turkey mince in the fridge overnight if frozen.'; if(i===5&&!state.alt[11])return 'Freeze the chicken breast for Boxing Day on purchase. Check use-by dates and freeze extra bread.'
- if(i===16&&!state.alt[16])return 'Chill half the gnocchi bake for tomorrow. Keep the slaw ingredients separate.'
+ if(i===5&&!state.alt[11])return 'Freeze the chicken breast for Boxing Day on purchase. Check use-by dates and freeze extra bread.'
+ if(i===8)return state.treat?'Make the chocolate squares today and freeze any spares.':''
+ if(i===10)return 'If frozen, thaw tomorrow’s '+(state.alt[11]?'fish':'chicken')+' in a covered dish on the bottom fridge shelf. Allow enough time to defrost fully.'
+ if(i===14)return 'Chill half the dhal for tomorrow’s dinner. Make the raita and jackets for tonight only.'
+ if(i===16)return 'If frozen, defrost the '+(state.alt[17]?'sausages':'turkey mince')+' in the fridge in good time for New Year’s Day.'
  return reminders[i]||''
 }
 function basket(which){
@@ -105,7 +120,13 @@ function gotoPage(t,i=day){
  draw();window.scrollTo(0,0)
 }
 function route(){
- const [k,i]=location.hash.slice(1).split('-')
+ const [path,params]=location.hash.slice(1).split('?')
+ if(params){
+  const guests=new URLSearchParams(params).get('guests')
+  if(guests&&/^[A-Za-z ]{1,55}$/.test(guests)){state.guests=guests.trim();save()}
+  history.replaceState(null,'','#'+path)
+ }
+ const [k,i]=path.split('-')
  if(el('sheet').open)el('sheet').close()
  tab=Object.hasOwn(navs,k)?k:'day'
  day=i!==undefined&&Number.isInteger(+i)&&+i>=0&&+i<21?+i:today()
@@ -142,7 +163,7 @@ function mealRow(key,label,i=day){
 function dayMeals(i){
  const b=breakfastOf(i),l=lunchOf(i)
  if(i===10)return smoothieRow(i)+outRow('Brunch','Christmas brunch out')
- return morningSwitch(i)+smoothieRow(i)+(b?mealRow(b,'Breakfast',i):'')+(l?mealRow(l,'Lunch',i):outRow('Lunch','Boxing Day lunch out'))
+ return morningSwitch(i)+smoothieRow(i)+(b?mealRow(b,'Breakfast',i):'')+(l?mealRow(l,'Lunch',i):outRow('Lunch',lunchEvent(i)))
 }
 function smoothieRecipe(i){
  const m=meals.smoothie
@@ -154,28 +175,28 @@ function smoothieRecipe(i){
  <p class="small">The NHS suggests up to 150 ml of juice and smoothies combined each day, with a meal. ${ext('https://www.nhs.uk/live-well/eat-well/5-a-day/portion-sizes/','NHS portions guide')}</p>
  ${pill('Done',"el('sheet').close()")}`,fmt(i)+' · '+smoothieTime(i))
 }
-const outRow=(label,title)=>`<div class="meal"><span class="tile">${ico('star',26)}</span><span class="body"><span class="kicker">${label}</span><b>${title}</b><small>Nothing to buy</small></span></div>`
+const outRow=(label,title,note='')=>`<div class="meal"><span class="tile">${ico('star',26)}</span><span class="body"><span class="kicker">${label}</span><b>${title}</b>${note?'<small>'+note+'</small>':''}</span></div>`
 function dinnerRow(x,i){
- if(!x)return outRow('Dinner',i===9?'Chinese takeaway':'Christmas dinner out')
+ if(!x)return outRow(eventCaption(i),dinnerTitle(i),i===8?events[i][1]:'')
  const {b,j,n}=x
  const mins=j?n.time:b.time,protein=Math.round(nightNums(x)[1])
  return `<button class="meal" onclick="cook(${i})">${photo(b.pic)}<span class="body"><span class="kicker">Dinner</span><b>${n.title}</b><small>${mins} min · ${protein} g protein</small></span>${ico('next',17)}</button>`
 }
 function hero(x){
- if(!x)return `<div class="hero out"><span class="tag">${ico('star',18)} ${special[day]}</span><div><h2>${day===9?'Chinese takeaway':'Christmas dinner out'}</h2><p>${day===9?'Evening off from cooking.':'Brunch and dinner are taken care of.'}</p></div></div>`
+ if(!x)return `<div class="hero out"><span class="tag">${ico('star',18)} ${special[day]||fmt(day)}</span><div><h2>${dinnerTitle(day)}</h2>${day===8?'<p>Side to be decided</p>':''}</div></div>`
  const {b,j,n}=x
- return `<button class="hero" onclick="cook(${day})">${photo(b.pic)}<span class="tag">${ico('bowl',18)} ${j?'Night '+(j+1)+' of '+b.nights.length:'Cook for '+b.nights.length+' nights'}</span><div><div class="row">${ico('time',17)} ${j?n.time:b.time} min${!j?' · '+b.prep+' min prep':''} · ${j?'Finish for two':'Makes '+b.count}</div><h2>${n.title}</h2><span class="btn hot" style="width:fit-content">${j?'Finish dinner':'Cook the batch'}</span></div></button>`
+ return `<button class="hero" onclick="cook(${day})">${photo(b.pic)}<span class="tag">${ico('bowl',18)} ${j?'Night '+(j+1)+' of '+b.nights.length:b.count===2?'Dinner for two':'Cook for '+b.nights.length+' nights'}</span><div><div class="row">${ico('time',17)} ${j?n.time:b.time} min${!j?' · '+b.prep+' min prep':''} · ${j?'Finish for two':'Makes '+b.count}</div><h2>${n.title}</h2><span class="btn hot" style="width:fit-content">${j?'Finish dinner':b.count===2?'Cook dinner':'Cook the batch'}</span></div></button>`
 }
 function dayView(){
  const x=dinner(day),s=workouts[day],w=sessions[s]
  return dateNav()+`<div class="grid"><div class="stack">${hero(x)}${x?`<div class="small">${x.j?'Using the '+fmt(x.b.start)+' batch. ':''}${x.j?x.n.how.split('. ')[0]+'.':x.b.desc}</div>`:''}
- ${noteFor(day)?hint(`<b>${[3,14,19].includes(day)?'Freezer reminder':'Kitchen note'}</b>${noteFor(day)}`):''}
+ ${noteFor(day)?hint(`<b>${[3,19].includes(day)?'Freezer reminder':'Kitchen note'}</b>${noteFor(day)}`):''}
  <button class="traincard" onclick="gotoPage('train')"><span class="tile">${ico(s==='W'?'walk':s==='X'?'star':'train',32)}</span><span><small>${state.tick['work'+day]?'Completed':w[1]?w[1]+' min · Today’s training':'Recovery'}</small><h3>${w[0]}</h3></span><span class="right">${ico('next')}</span></button>
  </div><div class="stack">
  <section class="card"><div class="spread"><h2>On the table</h2><small>2 adults</small></div>
  ${dayMeals(day)}
  ${dinnerRow(x,day)}</section>
- ${day===10?'':metrics(totals(day),'Per adult · '+([9,11].includes(day)?'home meals only':isFast(day)?'smoothie, lunch & dinner':'smoothie & three meals'))}
+ ${day===10?'':metrics(totals(day),'Per adult · '+(!x?'excludes evening plans':!lunchOf(day)?'excludes lunch':isFast(day)?'smoothie, lunch & dinner':'smoothie & three meals'))}
  <div class="actions">${pill(ico('shop')+'Shopping list',"gotoPage('shop')")}${pill(ico('menu')+'All dinners',"gotoPage('menu')",'line')}</div>
  </div></div>`
 }
@@ -213,22 +234,22 @@ function cook(i){
  const meta=`${fmt(i)} · ${j?n.time:b.time} min · ${j?'Finish for 2':'Cook '+b.count}`
  const next=b.nights.map((a,h)=>`<button class="night" onclick="cook(${b.start+h})"><small>${fmt(b.start+h)}</small><span>${a.title}</span>${j===h?ico('check'):ico('next',16)}</button>`).join('')
  const method=`<h3>Make the base</h3>${steps(b.steps)}`
- const future=j===0?`<h3>Save for later</h3>${hint('Cool in shallow tubs and chill within two hours. Refrigerate two portions for '+fmt(i+1)+'. '+(count===3?'Freeze two today for '+fmt(i+2)+'. Thaw in the fridge the night before.':''),'green')}`:''
+ const future=j===0&&count>1?`<h3>Save for later</h3>${hint('Cool in shallow tubs and chill within two hours. Refrigerate two portions for '+fmt(i+1)+'. '+(count===3?'Freeze two today for '+fmt(i+2)+'. Thaw in the fridge the night before.':''),'green')}`:''
  popup(n.title,`${photo(b.pic,'cover')}<p class="small">${statLine(nightNums(x))} per adult</p><p class="space">${j?`Use two ${j===2?'fully thawed':'chilled'} portions from ${fmt(b.start)}. ${j===2?'If still frozen, allow time to defrost fully in the fridge.':''}`:b.desc}</p>
- ${j?pill('See original batch',`cook(${b.start})`,'tint'):`<h3>Batch ingredients · ${b.count} portions</h3>${list(b.items,'base'+b.pic)}`}
+ ${j?pill('See original batch',`cook(${b.start})`,'tint'):`<h3>${count===1?'Ingredients':'Batch ingredients'} · ${b.count} portions</h3>${list(b.items,'base'+b.pic)}`}
  <h3>Add tonight · 2 portions</h3>${list(n.items,'side'+b.pic+'_'+i)}
  ${j?'':method}<h3>${j?'Finish tonight':'To serve tonight'}</h3><p>${n.how}</p>${future}
- ${safety}<h3>All ${count} nights</h3>${next}<p class="small space">${b.source}</p>
+ ${safety}${count>1?'<h3>All '+count+' nights</h3>'+next:''}<p class="small space">${b.source}</p>
  ${pill('View this day',`gotoPage('day',${i})`)}`,meta)
 }
 function switchBatch(i){state.alt[i]=!state.alt[i];save();draw();toast('Menu and shopping updated')}
 function menuPage(){
- return `<div class="title"><div><div class="kicker">15 December – 4 January</div><h1>Eight batch cooks</h1></div></div><p>19 dinners for two. Tap a night for its ingredients and method.</p>
+ return `<div class="title"><div><div class="kicker">15 December – 4 January</div><h1>Dinner plans</h1></div></div><p>15 recipe nights for two, plus six evenings planned separately.</p>
  <div class="pills">${['all','week','treat'].map((k,i)=>`<button class="${k===filter?'on':''}" onclick="filter='${k}';draw()">${['All dinners','Daily menus','Christmas treat'][i]}</button>`).join('')}</div>
  ${filter==='treat'?`<div class="card narrow">${photo(8,'cover')}<h2>Chocolate caramel squares</h2><p>Ten freezer bars with banana, dates, chickpeas and a dark chocolate lid. Make them on 23 December.</p><p class="small">${statLine(nums('bar'))} per bar · estimate</p><div class="space">${pill('Open recipe',"recipe('bar',8)")}</div>${setting('treat','Include in the Christmas shop')}</div>`:
- filter==='week'?`<div class="card narrow">${Array.from({length:21},(_,i)=>`<button class="meal" onclick="gotoPage('day',${i})"><span class="body"><span class="kicker">${fmt(i,{weekday:'short',month:'short',day:'numeric'})}</span><b>${dinner(i)?.n.title||(i===9?'Chinese takeaway':'Brunch & dinner out')}</b><small>${morningText(i)}</small><small>${lunchOf(i)?meals[lunchOf(i)].title+(withBowl(i)?' + yoghurt bowl':''):i===11?'Lunch out':''}</small></span>${ico('next')}</button>`).join('')}</div>`:
- `<div class="collection">${batches.slice(0,8).map(({start})=>{let b=dinner(start).b
- return `<article class="card">${photo(b.pic,'cover')}<div class="kicker">${b.prep} min prep · ${b.time} min total · ${b.count} portions</div><h2>${b.title}</h2><p class="small space">${b.desc}</p>${b.nights.map((q,j)=>`<button class="night" onclick="cook(${start+j})"><small>${fmt(start+j)}</small><span>${q.title}</span>${ico('next',16)}</button>`).join('')}${[11,16].includes(start)?`<div class="part">${pill(ico('swap',17)+'Swap to '+(start===11?(state.alt[start]?'sticky chicken':'Thai fish curry'):(state.alt[start]?'gnocchi lasagne':'sausage lasagne')),`switchBatch(${start})`,'tint')}</div>`:''}</article>`}).join('')}</div>`}`
+ filter==='week'?`<div class="card narrow">${Array.from({length:21},(_,i)=>`<button class="meal" onclick="gotoPage('day',${i})"><span class="body"><span class="kicker">${fmt(i,{weekday:'short',month:'short',day:'numeric'})}</span><b>${dinnerTitle(i)}</b><small>${morningText(i)}</small><small>${lunchOf(i)?meals[lunchOf(i)].title+(withBowl(i)?' + yoghurt bowl':''):lunchEvent(i)}</small></span>${ico('next')}</button>`).join('')}</div>`:
+ `<div class="collection"><article class="card"><h2>Special evenings</h2><p class="small space">These dates are outside the recipe shopping lists.</p>${Object.keys(events).map(Number).map(i=>`<button class="night" onclick="gotoPage('day',${i})"><small>${fmt(i)}</small><span>${dinnerTitle(i)}${i===8?' · side to decide':''}</span>${ico('next',16)}</button>`).join('')}</article>${batches.slice(0,8).map(({start})=>{let b=dinner(start).b
+ return `<article class="card">${photo(b.pic,'cover')}<div class="kicker">${b.prep} min prep · ${b.time} min total · ${b.count} portions</div><h2>${b.title}</h2><p class="small space">${b.desc}</p>${b.nights.map((q,j)=>`<button class="night" onclick="cook(${start+j})"><small>${fmt(start+j)}</small><span>${q.title}</span>${ico('next',16)}</button>`).join('')}${[11,17].includes(start)?`<div class="part">${pill(ico('swap',17)+'Swap to '+(start===11?(state.alt[start]?'sticky chicken':'Thai fish curry'):(state.alt[start]?'gnocchi lasagne':'sausage lasagne')),`switchBatch(${start})`,'tint')}</div>`:''}</article>`}).join('')}</div>`}`
 }
 function setting(key,name){return `<label class="step"><input type="checkbox" ${state[key]?'checked':''} onchange="state['${key}']=this.checked;save();draw()"><span>${name}</span></label>`}
 const itemKey=(id,n)=>'shop'+shop+'_'+id+'_'+n
@@ -236,15 +257,21 @@ function shopItems(){
  const list=basket(shop)
  return Object.keys(list).sort((a,b)=>goods[a].g-goods[b].g||goods[a].name.localeCompare(goods[b].name)).map(id=>({id,n:list[id],...goods[id],key:itemKey(id,list[id])}))
 }
+function separatePlans(j){
+ if(j===1)return '23 Dec · Lobster, side to decide. 24 Dec · Chinese takeaway. 25 Dec · Brunch and dinner out. 26 Dec · Lunch out. 27 Dec · '+dinnerTitle(12)+'.'
+ if(j===2)return '28 Dec · Cheese and wine evening. 30 Dec · '+guestLunch()+'. 31 Dec · Sushi and champagne.'
+ return ''
+}
 function shopPage(){
  const items=shopItems(),picked=items.filter(v=>state.tick[v.key]).length,a=shops[shop]
- const tip=shop===1&&!state.alt[11]?'Buy ahead of Christmas. Freeze the chicken for Boxing Day now. Check dates on dairy, tofu and vegetables. Freeze spare bread.':shop===2&&!state.alt[16]?'Check the turkey use-by date for 31 December and freeze on purchase if needed. Save the second pair of soup portions for tomorrow.':a[3]
+ const tip=shop===1&&!state.alt[11]?'Buy ahead of Christmas. Freeze the chicken for Boxing Day now. Check dates on dairy, tofu and vegetables. Freeze spare bread.':shop===2&&!state.alt[17]?'Check the turkey use-by date for 1 January. Freeze it on purchase if needed.':a[3]
  const dinners=batches.slice(0,8).filter(b=>b.start>=a[0]&&b.start<=a[1]).map(b=>dinner(b.start).b)
  const amount=calc(basket(shop))[3]
  return `<div class="title"><div><div class="kicker">Four shops · 2 adults</div><h1>Shopping list</h1></div>${pill(ico('copy',16)+'Copy','copyShop()','line')}</div>
  <div class="pills shoprange">${shops.map((v,i)=>`<button onclick="shop=${i};draw()" class="${shop===i?'on':''}">${v[2]}</button>`).join('')}</div>
  <div class="card"><div class="spread"><h2>${a[2]}</h2><strong>${picked} / ${items.length}</strong></div><progress max="${items.length}" value="${picked}"></progress>
  <p class="space">${tip}</p><div class="small">${dinners.map(b=>b.title).join(' · ')}</div>
+ ${separatePlans(shop)?hint('<b>Arranged separately</b>'+separatePlans(shop)):''}
  <details><summary>About £${Math.round(amount/100)} of food used · options</summary><p>Illustrative UK ingredient costs at rough own-brand prices, rounded for this shop. These are planning estimates. Whole packs can cost more at checkout. Reuse the previous shop’s leftover cupboard ingredients.</p>
  <p>Each shop includes two small smoothies a day. Check the juice label for storage after opening. Keep any personal creatine supply separate from the shared groceries.</p><p>Amounts cover home meals only. Drain standard 400 g bean tins (about 240 g drained). Tinned tomatoes and coconut milk use standard 400 g or 400 ml tins. Weights for pasta, oats and lentils are dry. Buy the next pack size up where needed.</p>
  ${setting('treat','Include 10 bars in the 20 Dec shop')}</details>
@@ -260,7 +287,7 @@ function resetShop(){if(confirm('Clear the ticks for '+shops[shop][2]+'?')){for(
 async function copyShop(){
  let arr=shopItems().filter(v=>!state.tick[v.key])
  if(!arr.length)return toast('Everything is already ticked.')
- const text='Winter Table · '+shops[shop][2]+'\n'+groups.map((name,g)=>{const sub=arr.filter(v=>v.g===g);return sub.length?'\n'+name+'\n'+sub.map(v=>'□ '+v.name+' — '+quantity(v.id,v.n,true)).join('\n')+'\n':''}).join('')
+ const text='Winter Table · '+shops[shop][2]+'\n'+(separatePlans(shop)?'Arranged separately · '+separatePlans(shop)+'\n':'')+groups.map((name,g)=>{const sub=arr.filter(v=>v.g===g);return sub.length?'\n'+name+'\n'+sub.map(v=>'□ '+v.name+' — '+quantity(v.id,v.n,true)).join('\n')+'\n':''}).join('')
  try{await navigator.clipboard.writeText(text);toast('Shopping list copied')}catch{popup('Copy your list','<textarea aria-label="Shopping list" readonly style="width:100%;height:55vh;font:inherit">'+text+'</textarea>');el('paper').querySelector('textarea').select()}
 }
 function mapMuscles(keys){
